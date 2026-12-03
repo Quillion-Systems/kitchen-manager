@@ -44,7 +44,7 @@
   },
   "devDependencies": {
     "@kitchen-manager/tsconfig": "workspace:*",
-    "@storybook/react-vite": "^10.6.1",
+    "@storybook/react-vite": "^10.6.7",
     "@tanstack/devtools-vite": "0.8.3",
     "@tanstack/router-cli": "^1.132.0",
     "@tauri-apps/cli": "^2",
@@ -52,8 +52,8 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.1",
-    "storybook": "^10.6.1",
-    "storybook-addon-pseudo-states": "^10.6.1",
+    "storybook": "^10.6.7",
+    "storybook-addon-pseudo-states": "^10.6.7",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vite-plugin-wasm": "^3.6.0"

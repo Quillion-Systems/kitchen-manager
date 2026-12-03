@@ -37,6 +37,12 @@ minimumReleaseAgeExclude:
   - expo-router@57.0.23
   - expo-modules-core@57.0.19
   - expo-modules-jsi@57.1.1
+  - '@storybook/builder-vite@10.6.7'
+  - '@storybook/react-dom-shim@10.6.7'
+  - '@storybook/react-vite@10.6.7'
+  - '@storybook/react@10.6.7'
+  - storybook-addon-pseudo-states@10.6.7
+  - storybook@10.6.7
 
 # Force a single React across the workspace. Without this, the release-age
 # policy handed @kitchen-manager/api-client an older react than apps/web, so
