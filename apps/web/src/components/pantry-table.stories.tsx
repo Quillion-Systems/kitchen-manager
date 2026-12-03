@@ -1,10 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import {
-  PantryTable,
-  PantryTableHeader,
-  PantryTableRow,
-  type PantryRow,
-} from "./pantry-table"
+import { type PantryRow, PantryTable, PantryTableHeader, PantryTableRow } from "./pantry-table"
 
 const meta: Meta<typeof PantryTable> = {
   title: "Primitives/PantryTable",
@@ -129,11 +124,11 @@ export const StatusTones: Story = {
     <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
       <div className="min-w-[940px]">
         <PantryTableHeader />
-        {ROWS.filter((r) =>
-          ["spinach", "leeks", "oatmilk", "squash"].includes(r.id),
-        ).map((row, i) => (
-          <PantryTableRow key={row.id} row={row} divider={i > 0} />
-        ))}
+        {ROWS.filter((r) => ["spinach", "leeks", "oatmilk", "squash"].includes(r.id)).map(
+          (row, i) => (
+            <PantryTableRow key={row.id} row={row} divider={i > 0} />
+          ),
+        )}
         <PantryTableRow
           row={{
             id: "unknown",
@@ -157,7 +152,7 @@ export const SingleRow: Story = {
   render: () => (
     <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
       <div className="min-w-[940px]">
-        <PantryTableRow row={ROWS[0]!} divider={false} />
+        {ROWS[0] ? <PantryTableRow row={ROWS[0]} divider={false} /> : null}
       </div>
     </div>
   ),

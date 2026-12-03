@@ -66,26 +66,16 @@ export function PantryTableHeader() {
   )
 }
 
-export function PantryTableRow({
-  row,
-  divider = true,
-}: {
-  row: PantryRow
-  divider?: boolean
-}) {
+export function PantryTableRow({ row, divider = true }: { row: PantryRow; divider?: boolean }) {
   return (
     <div
-      className={`flex h-[60px] items-center gap-4 px-5 ${
-        divider ? "border-t border-border" : ""
-      }`}
+      className={`flex h-[60px] items-center gap-4 px-5 ${divider ? "border-t border-border" : ""}`}
     >
       <div className={`flex items-center gap-3 ${COL.item}`}>
         <InitialTile>{row.initial}</InitialTile>
         <span className="truncate text-[15px] font-bold text-foreground">{row.name}</span>
       </div>
-      <div className={`truncate text-sm text-muted-foreground ${COL.location}`}>
-        {row.location}
-      </div>
+      <div className={`truncate text-sm text-muted-foreground ${COL.location}`}>{row.location}</div>
       <div className={`truncate font-mono text-sm font-medium text-foreground ${COL.qty}`}>
         {row.qty}
       </div>

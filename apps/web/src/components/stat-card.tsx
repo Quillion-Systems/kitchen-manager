@@ -5,61 +5,49 @@ import type { HTMLAttributes, ReactNode } from "react"
 // optional "+N vs last week" delta chip. Three tones map 1:1 to the Figma
 // Stat card component set (Dark / Light / Accent) so a designer handing over a
 // screen can translate instances directly.
-const cardVariants = cva(
-  "flex w-[260px] flex-col gap-2 rounded-3xl p-5",
-  {
-    variants: {
-      tone: {
-        dark: "bg-primary",
-        light: "border border-border bg-surface",
-        accent: "bg-accent",
-      },
+const cardVariants = cva("flex w-[260px] flex-col gap-2 rounded-3xl p-5", {
+  variants: {
+    tone: {
+      dark: "bg-primary",
+      light: "border border-border bg-surface",
+      accent: "bg-accent",
     },
-    defaultVariants: { tone: "dark" },
   },
-)
+  defaultVariants: { tone: "dark" },
+})
 
-const labelVariants = cva(
-  "text-2xs font-normal uppercase tracking-[0.06em]",
-  {
-    variants: {
-      tone: {
-        dark: "text-forest-400",
-        light: "text-forest-700",
-        accent: "text-primary",
-      },
+const labelVariants = cva("text-2xs font-normal uppercase tracking-[0.06em]", {
+  variants: {
+    tone: {
+      dark: "text-forest-400",
+      light: "text-forest-700",
+      accent: "text-primary",
     },
-    defaultVariants: { tone: "dark" },
   },
-)
+  defaultVariants: { tone: "dark" },
+})
 
-const valueVariants = cva(
-  "text-4xl font-extrabold leading-[1.1] tracking-[-0.03em]",
-  {
-    variants: {
-      tone: {
-        dark: "text-accent",
-        light: "text-foreground",
-        accent: "text-foreground",
-      },
+const valueVariants = cva("text-4xl font-extrabold leading-[1.1] tracking-[-0.03em]", {
+  variants: {
+    tone: {
+      dark: "text-accent",
+      light: "text-foreground",
+      accent: "text-foreground",
     },
-    defaultVariants: { tone: "dark" },
   },
-)
+  defaultVariants: { tone: "dark" },
+})
 
-const chipVariants = cva(
-  "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold",
-  {
-    variants: {
-      tone: {
-        dark: "bg-accent text-foreground",
-        light: "bg-soft text-primary",
-        accent: "bg-primary text-accent",
-      },
+const chipVariants = cva("inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold", {
+  variants: {
+    tone: {
+      dark: "bg-accent text-foreground",
+      light: "bg-soft text-primary",
+      accent: "bg-primary text-accent",
     },
-    defaultVariants: { tone: "dark" },
   },
-)
+  defaultVariants: { tone: "dark" },
+})
 
 const captionVariants = cva("text-[13px] font-normal leading-[1.35]", {
   variants: {
@@ -101,9 +89,7 @@ export function StatCard({
       <div className={valueVariants({ tone })}>{value}</div>
       {showFooter ? (
         <div className="flex items-center gap-2">
-          {delta !== undefined ? (
-            <span className={chipVariants({ tone })}>{delta}</span>
-          ) : null}
+          {delta !== undefined ? <span className={chipVariants({ tone })}>{delta}</span> : null}
           {caption !== undefined ? (
             <span className={captionVariants({ tone })}>{caption}</span>
           ) : null}

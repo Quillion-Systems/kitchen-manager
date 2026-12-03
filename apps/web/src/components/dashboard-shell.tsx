@@ -320,8 +320,9 @@ function MobileTopBar({
       <div className="flex items-center gap-2">
         {notificationsSlot ?? <BellButton />}
         <div
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-soft text-sm font-bold text-soft-foreground"
+          role="img"
           aria-label={user.name}
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-soft text-sm font-bold text-soft-foreground"
         >
           {user.initials}
         </div>
@@ -376,7 +377,7 @@ function MobileTabBar({ activeNav }: Required<Pick<DashboardShellProps, "activeN
                 : "flex-1 font-medium text-forest-200"
             }`}
           >
-            {active ? tab.activeLabel ?? tab.label : tab.label}
+            {active ? (tab.activeLabel ?? tab.label) : tab.label}
           </button>
         )
       })}
