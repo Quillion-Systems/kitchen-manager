@@ -15,7 +15,9 @@ concurrency:
 
 jobs:
   desktop-e2e:
-    runs-on: ubuntu-latest
+    # Pinned to 24.04 until the webkit2gtk-driver apt package is available on
+    # 26.04 (ubuntu-latest rolled to 26.04 and dropped it as an install candidate).
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
       postgres:

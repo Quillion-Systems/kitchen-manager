@@ -96,7 +96,9 @@ jobs:
   # End-to-end auth flow (web → API → Postgres) in a real browser. Same skip rule.
   e2e:
     if: github.event.action != 'closed' && github.ref != 'refs/heads/main'
-    runs-on: ubuntu-latest
+    # Pinned to 24.04 until Playwright can install its system deps on 26.04
+    # (1.59.1 errors with "Cannot install dependencies for ubuntu26.04-x64").
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:17-alpine
