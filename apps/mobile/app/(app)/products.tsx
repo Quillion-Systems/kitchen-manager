@@ -20,6 +20,7 @@ import {
 } from "react-native"
 import { BarcodeScanDialog } from "../../components/BarcodeScanDialog"
 import { ProductDetailsFields } from "../../components/ProductDetailsFields"
+import { ProductUnitsDialog } from "../../components/ProductUnitsDialog"
 
 // Local-first: reads and writes go straight to the on-device SQLite mirror.
 // usePowerSyncQuery is live — it re-runs whenever the product table changes,
@@ -31,6 +32,7 @@ export default function Products() {
   const [form, setForm] = useState(() => toProductForm())
   const [addError, setAddError] = useState<string | null>(null)
   const [editing, setEditing] = useState<ProductRow | null>(null)
+  const [unitsFor, setUnitsFor] = useState<ProductRow | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
   const { data: products, isLoading } = usePowerSyncQuery<ProductRow>(PRODUCTS_QUERY)
 
@@ -111,6 +113,13 @@ export default function Products() {
                 </Text>
                 <View style={styles.rowActions}>
                   <Pressable
+                    onPress={() => setUnitsFor(p)}
+                    hitSlop={8}
+                    accessibilityLabel={`Brand and units for ${p.name}`}
+                  >
+                    <Text style={styles.editButton}>Units</Text>
+                  </Pressable>
+                  <Pressable
                     onPress={() => setEditing(p)}
                     hitSlop={8}
                     accessibilityLabel={`Edit ${p.name}`}
@@ -132,6 +141,10 @@ export default function Products() {
       </ScrollView>
 
       {editing ? <EditModal row={editing} onClose={() => setEditing(null)} /> : null}
+
+      {unitsFor ? (
+        <ProductUnitsDialog product={unitsFor} onClose={() => setUnitsFor(null)} />
+      ) : null}
 
       <BarcodeScanDialog
         visible={scannerOpen}

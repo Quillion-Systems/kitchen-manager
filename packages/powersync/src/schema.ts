@@ -19,8 +19,15 @@ const notes = new Table({
   updated_at: column.text,
 })
 
+const brand = new Table({
+  name: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+})
+
 const product = new Table({
   name: column.text,
+  brand_id: column.text,
   // Nullable in Postgres; PowerSync treats missing values as null, so no
   // explicit nullability declaration is needed here.
   barcode: column.text,
@@ -42,7 +49,7 @@ const product = new Table({
   updated_at: column.text,
 })
 
-// unit is global reference data — the ten seeded units ship to every client
+// unit is global reference data — the seeded units ship to every client
 // via a non-household-scoped sync stream. No `deleted_at` either; units aren't
 // soft-deletable. `to_base_factor` is text here because SQLite has no numeric
 // type and PowerSync preserves Postgres' numeric precision as a string on the
@@ -72,4 +79,21 @@ const inventory = new Table({
   updated_at: column.text,
 })
 
-export const AppSchema = new Schema({ notes, product, unit, inventory })
+// "1 from_unit of this product = amount to_unit", e.g. 1 package = 500 g.
+const product_conversion = new Table({
+  product_id: column.text,
+  from_unit_id: column.text,
+  amount: column.real,
+  to_unit_id: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+})
+
+export const AppSchema = new Schema({
+  notes,
+  brand,
+  product,
+  unit,
+  inventory,
+  product_conversion,
+})

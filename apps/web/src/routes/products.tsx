@@ -8,6 +8,7 @@ import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { type FormEvent, useEffect, useState } from "react"
 import { ProductDetailsFields } from "#/components/product-details-fields"
+import { ProductUnitsDialog } from "#/components/product-units-dialog"
 import { useSession } from "#/lib/auth-client"
 import { PowerSyncProvider } from "#/lib/powersync/provider"
 
@@ -64,6 +65,7 @@ function ProductsBody() {
 function ProductList() {
   const db = usePowerSync()
   const [form, setForm] = useState(() => toProductForm())
+  const [unitsFor, setUnitsFor] = useState<ProductRow | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<ProductRow | null>(null)
   const { data: products, isLoading } = usePowerSyncQuery<ProductRow>(PRODUCTS_QUERY)
@@ -124,6 +126,14 @@ function ProductList() {
               <span className="flex items-center gap-3">
                 <button
                   type="button"
+                  onClick={() => setUnitsFor(p)}
+                  aria-label={`Brand and units for ${p.name}`}
+                  className="text-sm text-neutral-500 transition hover:text-sky-400"
+                >
+                  Units
+                </button>
+                <button
+                  type="button"
                   onClick={() => setEditing(p)}
                   aria-label={`Edit ${p.name}`}
                   className="text-sm text-neutral-500 transition hover:text-sky-400"
@@ -145,6 +155,9 @@ function ProductList() {
       )}
 
       {editing ? <EditModal row={editing} onClose={() => setEditing(null)} /> : null}
+      {unitsFor ? (
+        <ProductUnitsDialog product={unitsFor} onClose={() => setUnitsFor(null)} />
+      ) : null}
     </section>
   )
 }

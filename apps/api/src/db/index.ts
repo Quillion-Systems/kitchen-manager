@@ -1,10 +1,12 @@
 import { drizzle } from "drizzle-orm/postgres-js"
 import postgres from "postgres"
 import { env } from "../env"
+import * as brandSchema from "./brand"
 import * as householdSchema from "./household"
 import * as inventorySchema from "./inventory"
 import * as notesSchema from "./notes"
 import * as productSchema from "./product"
+import * as productConversionSchema from "./product-conversion"
 import * as authSchema from "./schema"
 import * as unitSchema from "./unit"
 
@@ -17,8 +19,10 @@ export const db = drizzle(client, {
     ...authSchema,
     ...householdSchema,
     ...notesSchema,
+    ...brandSchema,
     ...productSchema,
     ...unitSchema,
     ...inventorySchema,
+    ...productConversionSchema,
   },
 })

@@ -6,7 +6,7 @@ import { user } from "../src/db/schema"
 import { createCallerFactory } from "../src/trpc/init"
 import { appRouter } from "../src/trpc/router"
 
-// Reads the ten seeded units (migration 0005). units.list gates on
+// Reads the seeded units (migrations 0005 and 0008). units.list gates on
 // protectedProcedure so we need a user, but it doesn't touch household, so
 // the setup is lighter than products.test.ts.
 const createCaller = createCallerFactory(appRouter)
@@ -26,13 +26,15 @@ afterAll(async () => {
 })
 
 describe("units router", () => {
-  it("list returns all ten seeded units", async () => {
+  it("list returns all seeded units", async () => {
     const caller = createCaller({ db, userId })
     const units = await caller.units.list()
-    expect(units).toHaveLength(10)
+    expect(units).toHaveLength(11)
 
     const abbrevs = units.map((u) => u.abbreviation).sort()
-    expect(abbrevs).toEqual(["L", "cup", "ea", "g", "kg", "lb", "mL", "oz", "tbsp", "tsp"].sort())
+    expect(abbrevs).toEqual(
+      ["L", "cup", "ea", "g", "kg", "lb", "mL", "oz", "pkg", "tbsp", "tsp"].sort(),
+    )
   })
 
   it("includes a seeded unit with the right category and conversion factor", async () => {
