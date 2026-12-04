@@ -18,6 +18,8 @@ const config = defineConfig({
   // single source of truth shared with apps/api and docker-compose.
   envDir: "../..",
   resolve: { tsconfigPaths: true },
+  // Set by the compose `dev` service; unset elsewhere, so Vite stays on localhost.
+  server: { host: process.env.DEV_HOST },
   plugins: [
     devtools(),
     nitro({ rollupConfig: { external: [/^@sentry\//] } }),

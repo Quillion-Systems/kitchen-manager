@@ -1,4 +1,12 @@
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core"
+import {
+  boolean,
+  doublePrecision,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core"
 import { household } from "./household"
 
 // A product is a thing a household keeps track of — food or non-food (cleaning
@@ -28,6 +36,21 @@ export const product = pgTable(
     // from external-lookup cache hits (e.g. Open Food Facts), which matters
     // for merge/sync policies later.
     source: text("source").notNull().default("manual"),
+    // Cleaning supplies, paper towels, etc.
+    isNonFood: boolean("is_non_food").notNull().default(false),
+    // Nutrition facts, all optional. Amounts are per 100 g or per 100 ml of
+    // product — `nutritionBasis` ("g" | "ml") says which, and is also the unit
+    // of `servingSize`. Per-serving amount = value * servingSize / 100.
+    nutritionBasis: text("nutrition_basis"),
+    servingSize: doublePrecision("serving_size"),
+    caloriesKcal: doublePrecision("calories_kcal"),
+    proteinG: doublePrecision("protein_g"),
+    carbsG: doublePrecision("carbs_g"),
+    sugarG: doublePrecision("sugar_g"),
+    fiberG: doublePrecision("fiber_g"),
+    fatG: doublePrecision("fat_g"),
+    saturatedFatG: doublePrecision("saturated_fat_g"),
+    sodiumMg: doublePrecision("sodium_mg"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()

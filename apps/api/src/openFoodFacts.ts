@@ -1,3 +1,5 @@
+import type { Nutrition } from "./domain"
+
 // Open Food Facts product lookup.
 //
 // Community-maintained grocery database with a free public API — no key,
@@ -16,7 +18,15 @@ const OFF_TIMEOUT_MS = 5000
 // OFF skip computing the rest. `product_name_en` is the English-forced
 // variant; `product_name` is the user's locale. Prefer the former so a
 // Canadian scan doesn't come back in French.
-const OFF_FIELDS = ["product_name", "product_name_en", "brands"].join(",")
+const OFF_FIELDS = [
+  "product_name",
+  "product_name_en",
+  "brands",
+  "nutriments",
+  "serving_quantity",
+  "serving_quantity_unit",
+  "product_quantity_unit",
+].join(",")
 
 type OffApiResponse = {
   status?: 0 | 1
@@ -24,6 +34,10 @@ type OffApiResponse = {
     product_name?: string | null
     product_name_en?: string | null
     brands?: string | null
+    nutriments?: Record<string, unknown> | null
+    serving_quantity?: unknown
+    serving_quantity_unit?: string | null
+    product_quantity_unit?: string | null
   } | null
 }
 
@@ -31,6 +45,37 @@ export type OffLookupHit = {
   // Best guess at a human-readable name. If brands is present we prefix it:
   // "Lavazza — Oro" reads better than just "Oro" or just "Lavazza".
   name: string
+  nutrition: Nutrition
+}
+
+// The data is crowd-sourced: values can be missing, numeric strings, or
+// nonsense. Anything that isn't a non-negative number becomes null (unknown).
+function toAmount(value: unknown, scale = 1): number | null {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null
+  const amount = Number(value) * scale
+  if (!Number.isFinite(amount) || amount < 0) return null
+  return Math.round(amount * 100) / 100
+}
+
+function toNutrition(product: NonNullable<OffApiResponse["product"]>): Nutrition {
+  const nutriments = product.nutriments ?? {}
+  // OFF's `_100g` fields mean "per 100 ml" for liquids, and its own
+  // `nutrition_data_per` says "100g" either way — so go by the quantity unit.
+  const unit = product.serving_quantity_unit || product.product_quantity_unit
+  const nutritionBasis = unit === "g" || unit === "ml" ? unit : null
+  return {
+    nutritionBasis,
+    // Zero means "not filled in", and a serving is meaningless without a unit.
+    servingSize: (nutritionBasis && toAmount(product.serving_quantity)) || null,
+    caloriesKcal: toAmount(nutriments["energy-kcal_100g"]),
+    proteinG: toAmount(nutriments.proteins_100g),
+    carbsG: toAmount(nutriments.carbohydrates_100g),
+    sugarG: toAmount(nutriments.sugars_100g),
+    fiberG: toAmount(nutriments.fiber_100g),
+    fatG: toAmount(nutriments.fat_100g),
+    saturatedFatG: toAmount(nutriments["saturated-fat_100g"]),
+    sodiumMg: toAmount(nutriments.sodium_100g, 1000), // OFF reports grams
+  }
 }
 
 // Returns null on a confirmed miss (status 0 or 404). Throws on network /
@@ -68,7 +113,7 @@ export async function lookupBarcodeOnOFF(code: string): Promise<OffLookupHit | n
         ? `${brand} — ${rawName}`
         : rawName
 
-    return { name }
+    return { name, nutrition: toNutrition(body.product) }
   } finally {
     clearTimeout(timer)
   }

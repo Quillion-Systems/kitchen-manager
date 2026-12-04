@@ -13,6 +13,7 @@ export {
   type NewNote,
   type NewProduct,
   type Note,
+  type Nutrition,
   newInventorySchema,
   newNoteSchema,
   newProductSchema,

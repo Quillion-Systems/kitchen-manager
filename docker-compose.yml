@@ -123,11 +123,15 @@ services:
       - .env
     # Override the localhost-flavoured values from .env for the compose
     # network — inside this container, services resolve by their service
-    # name (`postgres`, `mailpit`, `powersync`), not `localhost`.
+    # name (`postgres`, `mailpit`), not `localhost`. VITE_* URLs are used by the
+    # browser, outside this network, so those keep their `localhost` values.
+    # Anything added here must also be in turbo.json's dev `passThroughEnv`, or
+    # `turbo dev` drops it.
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-kitchen_manager}:${POSTGRES_PASSWORD:-kitchen_manager}@postgres:5432/${POSTGRES_DB:-kitchen_manager}
       SMTP_HOST: mailpit
-      VITE_POWERSYNC_URL: http://powersync:8080
+      # Listen on all interfaces so the forwarded web port is reachable.
+      DEV_HOST: 0.0.0.0
     ports:
       - "3000:3000"
       - "3001:3001"

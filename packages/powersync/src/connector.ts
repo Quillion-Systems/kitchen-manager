@@ -29,6 +29,27 @@ function isFatal(err: unknown): boolean {
   return typeof code === "string" && FATAL_CODES.has(code)
 }
 
+// Map a local product row's optional columns to API fields. Columns missing from
+// the op stay undefined, which the API treats as "leave unchanged".
+function productFields(data: Record<string, unknown>) {
+  const amount = (value: unknown) =>
+    value === undefined ? undefined : value === null ? null : Number(value)
+  return {
+    barcode: data.barcode as string | null | undefined,
+    isNonFood: data.is_non_food === undefined ? undefined : Boolean(data.is_non_food),
+    nutritionBasis: data.nutrition_basis as "g" | "ml" | null | undefined,
+    servingSize: amount(data.serving_size),
+    caloriesKcal: amount(data.calories_kcal),
+    proteinG: amount(data.protein_g),
+    carbsG: amount(data.carbs_g),
+    sugarG: amount(data.sugar_g),
+    fiberG: amount(data.fiber_g),
+    fatG: amount(data.fat_g),
+    saturatedFatG: amount(data.saturated_fat_g),
+    sodiumMg: amount(data.sodium_mg),
+  }
+}
+
 // Build the connector PowerSync uses to talk to our backend. It needs two things:
 // how to authenticate (fetchCredentials, supplied by the caller) and how to push
 // local writes upstream (uploadData). Reads (the download path) are handled by
@@ -90,12 +111,14 @@ export function createConnector(
                 await trpc.products.create.mutate({
                   id: op.id,
                   name: String(data.name ?? ""),
+                  ...productFields(data),
                 })
                 break
               case UpdateType.PATCH:
                 await trpc.products.update.mutate({
                   id: op.id,
                   ...(data.name !== undefined ? { name: String(data.name) } : {}),
+                  ...productFields(data),
                 })
                 break
               case UpdateType.DELETE:

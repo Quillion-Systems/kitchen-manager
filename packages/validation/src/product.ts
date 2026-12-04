@@ -18,6 +18,25 @@ import { z } from "zod"
 export const productSourceSchema = z.enum(["manual", "open_food_facts"])
 export type ProductSource = z.infer<typeof productSourceSchema>
 
+// Nutrition facts, per 100 g or per 100 ml of product. `nutritionBasis` says
+// which, and is also the unit of `servingSize`. Null means unknown, not zero.
+const nutritionAmount = z.number().nonnegative().nullable()
+
+export const nutritionSchema = z.object({
+  nutritionBasis: z.enum(["g", "ml"]).nullable(),
+  servingSize: z.number().positive().nullable(),
+  caloriesKcal: nutritionAmount,
+  proteinG: nutritionAmount,
+  carbsG: nutritionAmount,
+  sugarG: nutritionAmount,
+  fiberG: nutritionAmount,
+  fatG: nutritionAmount,
+  saturatedFatG: nutritionAmount,
+  sodiumMg: nutritionAmount,
+})
+
+export type Nutrition = z.infer<typeof nutritionSchema>
+
 export const productSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(200),
@@ -25,6 +44,8 @@ export const productSchema = z.object({
   // Null for manually-added products that never had one.
   barcode: z.string().nullable(),
   source: productSourceSchema,
+  isNonFood: z.boolean(),
+  ...nutritionSchema.shape,
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   deletedAt: z.string().datetime().nullable(),
@@ -40,19 +61,19 @@ export const newProductSchema = productSchema
   .pick({
     name: true,
     barcode: true,
+    isNonFood: true,
   })
-  .partial({ barcode: true })
+  .extend(nutritionSchema.shape)
+  .partial()
+  .required({ name: true })
   .extend({ id: productSchema.shape.id.optional() })
 
 export type NewProduct = z.infer<typeof newProductSchema>
 
 // A partial update: `id` names the row; any mutable field may be set, and an
-// omitted field is left unchanged. Currently only `name` is mutable — extend
-// as the data model grows.
-export const updateProductSchema = z.object({
-  id: z.string().uuid(),
-  name: z.string().min(1).max(200).optional(),
-})
+// omitted field is left unchanged. Nullable fields can be set to null to clear
+// them.
+export const updateProductSchema = newProductSchema.partial().required({ id: true })
 
 export type UpdateProduct = z.infer<typeof updateProductSchema>
 
