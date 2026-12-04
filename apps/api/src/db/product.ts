@@ -7,6 +7,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core"
+import { brand } from "./brand"
 import { household } from "./household"
 
 // A product is a thing a household keeps track of — food or non-food (cleaning
@@ -28,6 +29,7 @@ export const product = pgTable(
       .notNull()
       .references(() => household.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    brandId: uuid("brand_id").references(() => brand.id, { onDelete: "set null" }),
     // Scanned barcode (UPC-A / UPC-E / EAN-13 / EAN-8 / Code 128 / QR / etc.).
     // Nullable because manually-added products don't need one. Lookup is case-
     // sensitive and whitespace-free — the API trims before writing.

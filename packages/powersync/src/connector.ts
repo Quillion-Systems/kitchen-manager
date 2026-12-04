@@ -119,11 +119,36 @@ export function createConnector(
                   id: op.id,
                   ...(data.name !== undefined ? { name: String(data.name) } : {}),
                   ...productFields(data),
+                  brandId: data.brand_id as string | null | undefined,
                 })
                 break
               case UpdateType.DELETE:
                 await trpc.products.softDelete.mutate({ id: op.id })
                 break
+            }
+            continue
+          }
+
+          if (op.table === "brand") {
+            // Brands are only ever created on the device (see product-units.ts).
+            if (op.op === UpdateType.PUT) {
+              await trpc.brands.create.mutate({ id: op.id, name: String(data.name ?? "") })
+            }
+            continue
+          }
+
+          if (op.table === "product_conversion") {
+            // Never edited in place: a change is a delete + create.
+            if (op.op === UpdateType.PUT) {
+              await trpc.productConversions.create.mutate({
+                id: op.id,
+                productId: String(data.product_id ?? ""),
+                fromUnitId: String(data.from_unit_id ?? ""),
+                amount: Number(data.amount),
+                toUnitId: String(data.to_unit_id ?? ""),
+              })
+            } else if (op.op === UpdateType.DELETE) {
+              await trpc.productConversions.delete.mutate({ id: op.id })
             }
             continue
           }

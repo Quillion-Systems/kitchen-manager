@@ -40,6 +40,7 @@ export type Nutrition = z.infer<typeof nutritionSchema>
 export const productSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(200),
+  brandId: z.string().uuid().nullable(),
   // Scanned barcode (UPC-A / UPC-E / EAN-13 / EAN-8 / Code 128 / QR / etc.).
   // Null for manually-added products that never had one.
   barcode: z.string().nullable(),
@@ -73,7 +74,10 @@ export type NewProduct = z.infer<typeof newProductSchema>
 // A partial update: `id` names the row; any mutable field may be set, and an
 // omitted field is left unchanged. Nullable fields can be set to null to clear
 // them.
-export const updateProductSchema = newProductSchema.partial().required({ id: true })
+export const updateProductSchema = newProductSchema
+  .partial()
+  .required({ id: true })
+  .extend({ brandId: productSchema.shape.brandId.optional() })
 
 export type UpdateProduct = z.infer<typeof updateProductSchema>
 

@@ -1,6 +1,9 @@
 import { TRPCError } from "@trpc/server"
-import { and, asc, eq, isNull, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm"
+import { brand } from "../../db/brand"
 import { product } from "../../db/product"
+import { productConversion } from "../../db/product-conversion"
+import { unit } from "../../db/unit"
 import {
   type BarcodeLookupResult,
   barcodeLookupInputSchema,
@@ -11,7 +14,8 @@ import {
   productIdSchema,
   updateProductSchema,
 } from "../../domain"
-import { lookupBarcodeOnOFF } from "../../openFoodFacts"
+import { lookupBarcodeOnOFF, type OffLookupHit } from "../../openFoodFacts"
+import type { Context } from "../context"
 import { householdProcedure, router } from "../init"
 
 // Map a DB row to the wire/domain Product: drop the DB-only `householdId`, and
@@ -21,6 +25,7 @@ function toProduct(row: typeof product.$inferSelect): Product {
   return {
     id: row.id,
     name: row.name,
+    brandId: row.brandId,
     barcode: row.barcode,
     source: row.source as ProductSource,
     isNonFood: row.isNonFood,
@@ -63,6 +68,54 @@ function conflictError(name: string | undefined) {
       ? `A product named "${name}" or with the same barcode already exists in this household`
       : "A product with the same barcode already exists in this household",
   })
+}
+
+type Tx = Parameters<Parameters<Context["db"]["transaction"]>[0]>[0]
+
+// Cache an Open Food Facts hit: the product, its brand, and its package size.
+async function insertLookupHit(tx: Tx, householdId: string, code: string, hit: OffLookupHit) {
+  let brandId: string | undefined
+  if (hit.brand) {
+    await tx.insert(brand).values({ householdId, name: hit.brand }).onConflictDoNothing()
+    const [found] = await tx
+      .select({ id: brand.id })
+      .from(brand)
+      .where(
+        and(eq(brand.householdId, householdId), sql`lower(${brand.name}) = lower(${hit.brand})`),
+      )
+    brandId = found?.id
+  }
+
+  const [row] = await tx
+    .insert(product)
+    .values({
+      householdId,
+      name: hit.name,
+      brandId,
+      barcode: code,
+      source: "open_food_facts",
+      ...hit.nutrition,
+    })
+    .returning()
+
+  if (row && hit.packageSize) {
+    const units = await tx
+      .select({ id: unit.id, abbreviation: unit.abbreviation })
+      .from(unit)
+      .where(inArray(unit.abbreviation, ["pkg", hit.packageSize.unit]))
+    const fromUnitId = units.find((u) => u.abbreviation === "pkg")?.id
+    const toUnitId = units.find((u) => u.abbreviation === hit.packageSize?.unit)?.id
+    if (fromUnitId && toUnitId) {
+      await tx.insert(productConversion).values({
+        householdId,
+        productId: row.id,
+        fromUnitId,
+        amount: hit.packageSize.amount,
+        toUnitId,
+      })
+    }
+  }
+  return row
 }
 
 // Every query is scoped to ctx.householdId, so ownership is enforced in the
@@ -152,16 +205,9 @@ export const productsRouter = router({
       // happens (user already had an item named this), surface as a hit so
       // the client can route to the existing row — no new row created.
       try {
-        const [row] = await ctx.db
-          .insert(product)
-          .values({
-            householdId: ctx.householdId,
-            name: hit.name,
-            barcode: code,
-            source: "open_food_facts",
-            ...hit.nutrition,
-          })
-          .returning()
+        const row = await ctx.db.transaction((tx) =>
+          insertLookupHit(tx, ctx.householdId, code, hit),
+        )
         if (!row) return { found: false, code }
         return { found: true, product: toProduct(row) }
       } catch (err) {
@@ -203,6 +249,13 @@ export const productsRouter = router({
     const { id, ...fields } = input
     const name = input.name?.trim()
     if (name === "") throw new TRPCError({ code: "BAD_REQUEST", message: "Name is required" })
+    if (input.brandId) {
+      const [owned] = await ctx.db
+        .select({ id: brand.id })
+        .from(brand)
+        .where(and(eq(brand.id, input.brandId), eq(brand.householdId, ctx.householdId)))
+      if (!owned) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown brand" })
+    }
     const values = { ...fields, name, barcode: normalizeBarcode(input.barcode) }
     try {
       const [row] = await ctx.db
