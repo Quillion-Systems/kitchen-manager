@@ -94,6 +94,46 @@ services:
       - "1025:1025" # SMTP
       - "8025:8025" # web UI + REST API
 
+  # Optional toolchain container for headless Linux hosts (a Hetzner workspace
+  # box running Claude Code, a CI-shaped sandbox, etc.) so the host only needs
+  # Docker — no Node, no pnpm. Not needed on local macOS dev; the host `pnpm
+  # dev` loop in README.md is unchanged.
+  #
+  # Usage:
+  #   docker compose up -d dev
+  #   docker compose exec dev pnpm install
+  #   docker compose exec dev pnpm --filter @kitchen-manager/api db:migrate
+  #   docker compose exec dev pnpm turbo dev --filter=@kitchen-manager/{web,api}
+  #
+  # Ports 3000 (web) and 3001 (api) are forwarded to the host so a browser on
+  # your laptop can reach a dev server running inside the container.
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    working_dir: /app
+    # Keep the container alive for `docker compose exec dev ...`; no server
+    # is started here on its own — you choose what to run inside.
+    command: ["sleep", "infinity"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    # Override the localhost-flavoured values from .env for the compose
+    # network — inside this container, services resolve by their service
+    # name (`postgres`, `mailpit`, `powersync`), not `localhost`.
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-kitchen_manager}:${POSTGRES_PASSWORD:-kitchen_manager}@postgres:5432/${POSTGRES_DB:-kitchen_manager}
+      SMTP_HOST: mailpit
+      VITE_POWERSYNC_URL: http://powersync:8080
+    ports:
+      - "3000:3000"
+      - "3001:3001"
+    volumes:
+      - .:/app
+
 volumes:
   pgdata:
   powersync_storage_data:

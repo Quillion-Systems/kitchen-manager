@@ -1,0 +1,28 @@
+# syntax = docker/dockerfile:1
+
+# Dev container used by the compose `dev` service — supplies the Node +
+# pnpm toolchain on headless Linux hosts (e.g. a Hetzner workspace box
+# running Claude Code in remote-control mode) so the host only needs
+# Docker. Unlike the production Dockerfiles in this repo, this image stays
+# interactive: it is not a build output, it holds a shell you exec into.
+#
+# The repo is bind-mounted at /app at compose runtime, so nothing is copied
+# in here — the image is just the toolchain.
+
+FROM node:24-slim
+
+# `git` is used by pnpm (git+... deps) and by any workflow that commits or
+# pushes from inside the container. `ca-certificates` lets corepack/pnpm
+# hit the registry over HTTPS. Clean the apt lists so the image stays slim.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Corepack ships with Node 24 but is dormant until enabled; enabling here
+# shims `pnpm` on PATH using the version pinned in each workspace's
+# `packageManager` field.
+ENV PNPM_HOME=/pnpm
+ENV PATH="/pnpm:$PATH"
+RUN corepack enable
+
+WORKDIR /app
