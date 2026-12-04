@@ -55,6 +55,23 @@ pnpm turbo dev --filter=@kitchen-manager/api --filter=@kitchen-manager/web
 - **Mobile:** `pnpm --filter @kitchen-manager/mobile exec expo run:ios` — first
   build takes 2–5 min; subsequent runs use `pnpm --filter @kitchen-manager/mobile start`.
 
+### Headless Linux hosts (Hetzner / cloud workspace)
+
+For a box where the only prereq is Docker — e.g. a Hetzner server you run
+Claude Code on in remote-control mode — the compose file ships an optional
+`dev` service that supplies the Node + pnpm toolchain in-container. Clone the
+repo, copy `.env` over, then:
+
+```sh
+docker compose up -d
+docker compose exec dev pnpm install
+docker compose exec dev pnpm --filter @kitchen-manager/api db:migrate
+docker compose exec dev pnpm turbo dev --filter=@kitchen-manager/api --filter=@kitchen-manager/web
+```
+
+Ports 3000 (web) and 3001 (api) are forwarded to the host. Local macOS dev
+is unaffected — keep using the host `pnpm dev` loop above.
+
 ## Offline-first sync
 
 This starter kit includes **PowerSync** for offline-first synchronization:
