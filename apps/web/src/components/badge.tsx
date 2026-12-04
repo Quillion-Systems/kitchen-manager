@@ -8,6 +8,7 @@ const badgeVariants = cva(
       variant: {
         success: "bg-accent text-foreground",
         warning: "bg-amber-300 text-amber-700",
+        danger: "bg-rust-300 text-rust-700",
         neutral: "bg-muted text-muted-foreground",
         // Dietary / tag styles — "soft" and "primary" skew semibold (vs bold
         // for status chips) per the design's dietary row.
@@ -24,6 +25,7 @@ const dotVariants = cva("inline-block size-1.5 rounded-full", {
     variant: {
       success: "bg-primary",
       warning: "bg-amber-500",
+      danger: "bg-rust-500",
       neutral: "bg-muted-foreground",
       soft: "bg-primary",
       primary: "bg-accent",

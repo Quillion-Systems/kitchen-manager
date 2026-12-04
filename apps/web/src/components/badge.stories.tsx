@@ -8,7 +8,7 @@ const meta: Meta<typeof Badge> = {
   argTypes: {
     variant: {
       control: "select",
-      options: ["success", "warning", "neutral", "soft", "primary"],
+      options: ["success", "warning", "danger", "neutral", "soft", "primary"],
     },
     dot: { control: "boolean" },
   },
@@ -29,6 +29,7 @@ export const Success: Story = { args: { variant: "success", dot: true, children:
 export const Warning: Story = {
   args: { variant: "warning", dot: true, children: "Closing soon" },
 }
+export const Danger: Story = { args: { variant: "danger", dot: true, children: "Use today" } }
 export const Neutral: Story = {
   args: { variant: "neutral", dot: true, children: "Fully booked" },
 }
@@ -46,6 +47,9 @@ export const AllVariants: Story = {
         </Badge>
         <Badge variant="warning" dot>
           Closing soon
+        </Badge>
+        <Badge variant="danger" dot>
+          Use today
         </Badge>
         <Badge variant="neutral" dot>
           Fully booked

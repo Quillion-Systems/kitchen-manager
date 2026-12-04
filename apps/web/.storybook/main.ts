@@ -1,3 +1,5 @@
+import { dirname } from "node:path"
+import { fileURLToPath } from "node:url"
 import type { StorybookConfig } from "@storybook/react-vite"
 
 // Storybook config for the design-system components in apps/web/src/components.
@@ -6,9 +8,9 @@ import type { StorybookConfig } from "@storybook/react-vite"
 // go together stay together.
 const config: StorybookConfig = {
   stories: ["../src/components/**/*.stories.@(ts|tsx)"],
-  addons: ["storybook-addon-pseudo-states"],
+  addons: [getAbsolutePath("storybook-addon-pseudo-states")],
   framework: {
-    name: "@storybook/react-vite",
+    name: getAbsolutePath("@storybook/react-vite"),
     options: {},
   },
   // The web app's Vite config loads TanStack Start (router + SSR + manifest
@@ -34,3 +36,13 @@ const config: StorybookConfig = {
 }
 
 export default config
+
+// Monorepo-safe resolution for Storybook framework + addon package paths —
+// the pattern Storybook's own `storybook upgrade` migration emits. The
+// return type can't be narrower than what the host field accepts, which
+// Storybook types as `FrameworkName | { name: FrameworkName; options? }`
+// depending on call site; keep it loose to satisfy both.
+// biome-ignore lint/suspicious/noExplicitAny: Storybook's own migration shape
+function getAbsolutePath(value: string): any {
+  return dirname(fileURLToPath(import.meta.resolve(`${value}/package.json`)))
+}
