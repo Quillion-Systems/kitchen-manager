@@ -1,0 +1,129 @@
+import type { AbstractPowerSyncDatabase } from "@powersync/common"
+
+// Form state, validation, and local writes for products, shared by the web and
+// mobile product screens so the two can't drift. Only the rendering differs.
+
+// Nutrition amounts in display order. All are per 100 g or 100 ml of product.
+export const NUTRITION_FIELDS = [
+  { column: "calories_kcal", label: "Calories", unit: "kcal" },
+  { column: "protein_g", label: "Protein", unit: "g" },
+  { column: "carbs_g", label: "Carbs", unit: "g" },
+  { column: "sugar_g", label: "Sugar", unit: "g" },
+  { column: "fiber_g", label: "Fiber", unit: "g" },
+  { column: "fat_g", label: "Fat", unit: "g" },
+  { column: "saturated_fat_g", label: "Saturated fat", unit: "g" },
+  { column: "sodium_mg", label: "Sodium", unit: "mg" },
+] as const
+
+export type AmountColumn = (typeof NUTRITION_FIELDS)[number]["column"] | "serving_size"
+export type NutritionBasis = "g" | "ml"
+
+const AMOUNT_COLUMNS: AmountColumn[] = ["serving_size", ...NUTRITION_FIELDS.map((f) => f.column)]
+
+export type ProductRow = {
+  id: string
+  name: string
+  is_non_food: number | null
+  nutrition_basis: NutritionBasis | null
+} & Record<AmountColumn, number | null>
+
+export const PRODUCTS_QUERY = `SELECT id, name, is_non_food, nutrition_basis, ${AMOUNT_COLUMNS.join(", ")} FROM product ORDER BY lower(name)`
+
+export type ProductForm = {
+  name: string
+  isNonFood: boolean
+  // Null only for an existing product whose amounts have no known basis.
+  basis: NutritionBasis | null
+  // Raw text as typed; blank means unknown.
+  amounts: Record<AmountColumn, string>
+}
+
+export function toProductForm(row?: ProductRow): ProductForm {
+  const amounts = Object.fromEntries(
+    AMOUNT_COLUMNS.map((column) => [column, row?.[column]?.toString() ?? ""]),
+  ) as Record<AmountColumn, string>
+  const hasAmounts = Object.values(amounts).some(Boolean)
+  return {
+    name: row?.name ?? "",
+    isNonFood: Boolean(row?.is_non_food),
+    basis: row?.nutrition_basis ?? (hasAmounts ? null : "g"),
+    amounts,
+  }
+}
+
+// Accepts a decimal comma, which some phone keypads produce. Two decimals at
+// most, so "1,000" is rejected rather than silently read as 1.
+const AMOUNT_PATTERN = /^(\d+([.,]\d{0,2})?|[.,]\d{1,2})$/
+
+type DetailValues = Record<string, string | number | null>
+
+// Throws FormError with a user-facing message when an amount isn't valid.
+function toDetailValues(form: ProductForm): DetailValues {
+  const values: DetailValues = { is_non_food: form.isNonFood ? 1 : 0, nutrition_basis: null }
+  for (const column of AMOUNT_COLUMNS) {
+    values[column] = null
+    const text = form.amounts[column].trim()
+    // Nutrition doesn't apply to non-food items, so saving one clears it.
+    if (form.isNonFood || !text) continue
+    const label = NUTRITION_FIELDS.find((f) => f.column === column)?.label ?? "Serving size"
+    if (!AMOUNT_PATTERN.test(text)) {
+      throw new FormError(`${label} must be a number with at most two decimals.`)
+    }
+    const amount = Number(text.replace(",", "."))
+    if (column === "serving_size" && amount === 0) {
+      throw new FormError("Serving size must be more than zero.")
+    }
+    values[column] = amount
+    values.nutrition_basis = form.basis
+  }
+  return values
+}
+
+class FormError extends Error {}
+
+// Write the form to local SQLite: an insert for a new product, an update for an
+// existing one. Returns a message to show the user, or null once saved.
+export async function saveProduct(
+  db: AbstractPowerSyncDatabase,
+  form: ProductForm,
+  target: { id: string; isNew: boolean },
+): Promise<string | null> {
+  const name = form.name.trim()
+  if (!name) return "Name is required."
+
+  let details: DetailValues
+  try {
+    details = toDetailValues(form)
+  } catch (err) {
+    if (err instanceof FormError) return err.message
+    throw err
+  }
+
+  // Local SQLite doesn't enforce the server's (household_id, lower(name)) unique
+  // index. Without this check a duplicate would succeed locally, then fail on
+  // upload and get silently dropped by the connector's fatal-error path. Another
+  // device can still win a race; that resolves server-side.
+  const existing = await db.getOptional<{ id: string }>(
+    "SELECT id FROM product WHERE lower(name) = lower(?) AND id != ? LIMIT 1",
+    [name, target.id],
+  )
+  if (existing) return `"${name}" is already in your list.`
+
+  const now = new Date().toISOString()
+  const values: DetailValues = { name, ...details, updated_at: now }
+  if (target.isNew) {
+    const row: DetailValues = { id: target.id, ...values, created_at: now }
+    const columns = Object.keys(row)
+    await db.execute(
+      `INSERT INTO product (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+      Object.values(row),
+    )
+  } else {
+    const assignments = Object.keys(values).map((column) => `${column} = ?`)
+    await db.execute(`UPDATE product SET ${assignments.join(", ")} WHERE id = ?`, [
+      ...Object.values(values),
+      target.id,
+    ])
+  }
+  return null
+}

@@ -25,6 +25,19 @@ const product = new Table({
   // explicit nullability declaration is needed here.
   barcode: column.text,
   source: column.text,
+  // 0/1. Null (not yet synced, or created locally without it) means false.
+  is_non_food: column.integer,
+  // Nutrition facts per 100 g or 100 ml; nutrition_basis is "g" or "ml".
+  nutrition_basis: column.text,
+  serving_size: column.real,
+  calories_kcal: column.real,
+  protein_g: column.real,
+  carbs_g: column.real,
+  sugar_g: column.real,
+  fiber_g: column.real,
+  fat_g: column.real,
+  saturated_fat_g: column.real,
+  sodium_mg: column.real,
   created_at: column.text,
   updated_at: column.text,
 })

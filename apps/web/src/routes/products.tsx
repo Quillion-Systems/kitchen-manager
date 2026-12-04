@@ -1,6 +1,13 @@
+import {
+  PRODUCTS_QUERY,
+  type ProductRow,
+  saveProduct,
+  toProductForm,
+} from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { type FormEvent, useEffect, useState } from "react"
+import { ProductDetailsFields } from "#/components/product-details-fields"
 import { useSession } from "#/lib/auth-client"
 import { PowerSyncProvider } from "#/lib/powersync/provider"
 
@@ -54,69 +61,18 @@ function ProductsBody() {
 // usePowerSyncQuery is live — it re-runs whenever the product table changes,
 // whether from a local write or a row synced down from the server. The
 // connector uploads local writes to the API in the background.
-type ProductRow = { id: string; name: string }
-
 function ProductList() {
   const db = usePowerSync()
-  const [name, setName] = useState("")
+  const [form, setForm] = useState(() => toProductForm())
   const [error, setError] = useState<string | null>(null)
-  const { data: products, isLoading } = usePowerSyncQuery<ProductRow>(
-    "SELECT id, name FROM product ORDER BY lower(name)",
-  )
+  const [editing, setEditing] = useState<ProductRow | null>(null)
+  const { data: products, isLoading } = usePowerSyncQuery<ProductRow>(PRODUCTS_QUERY)
 
   async function add(event: FormEvent) {
     event.preventDefault()
-    setError(null)
-    const trimmed = name.trim()
-    if (!trimmed) return
-
-    // Pre-check for a duplicate. Local SQLite doesn't enforce the server's
-    // (household_id, lower(name)) unique index, so without this check a
-    // duplicate insert would succeed locally, then fail on upload and get
-    // silently dropped by the connector's fatal-error path. Not race-safe
-    // against another device writing the same name concurrently — that case
-    // still surfaces as a CONFLICT server-side and drops the local row (the
-    // winner syncs back down).
-    const existing = await db.getOptional<{ id: string }>(
-      "SELECT id FROM product WHERE lower(name) = lower(?) LIMIT 1",
-      [trimmed],
-    )
-    if (existing) {
-      setError(`"${trimmed}" is already in your list.`)
-      return
-    }
-
-    const now = new Date().toISOString()
-    await db.execute("INSERT INTO product (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)", [
-      crypto.randomUUID(),
-      trimmed,
-      now,
-      now,
-    ])
-    setName("")
-  }
-
-  async function rename(row: ProductRow) {
-    const next = window.prompt("Rename product", row.name)
-    if (next === null) return
-    const trimmed = next.trim()
-    if (!trimmed || trimmed === row.name) return
-    // Same duplicate-check pattern as add, but exclude the row being edited so
-    // renaming to the same name (or a different case of it) isn't blocked
-    // against itself.
-    const existing = await db.getOptional<{ id: string }>(
-      "SELECT id FROM product WHERE lower(name) = lower(?) AND id != ? LIMIT 1",
-      [trimmed, row.id],
-    )
-    if (existing) {
-      window.alert(`"${trimmed}" is already in your list.`)
-      return
-    }
-    await db.execute("UPDATE product SET name = ?, updated_at = ? WHERE id = ?", [
-      trimmed,
-      new Date().toISOString(),
-      row.id,
-    ])
+    const problem = await saveProduct(db, form, { id: crypto.randomUUID(), isNew: true })
+    setError(problem)
+    if (!problem) setForm(toProductForm())
   }
 
   const remove = (id: string) => db.execute("DELETE FROM product WHERE id = ?", [id])
@@ -125,14 +81,15 @@ function ProductList() {
     <section>
       <form onSubmit={add} className="mb-4 space-y-2">
         <input
-          value={name}
+          value={form.name}
           onChange={(event) => {
-            setName(event.target.value)
+            setForm({ ...form, name: event.target.value })
             if (error) setError(null)
           }}
           placeholder="Product name…"
           className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-neutral-100 outline-none focus:border-sky-500"
         />
+        <ProductDetailsFields form={form} onChange={setForm} />
         {error && (
           <p role="alert" className="text-sm text-red-400">
             {error}
@@ -140,7 +97,7 @@ function ProductList() {
         )}
         <button
           type="submit"
-          disabled={!name.trim()}
+          disabled={!form.name.trim()}
           className="rounded-lg bg-sky-500 px-4 py-2 font-medium text-neutral-950 transition hover:bg-sky-400 disabled:opacity-50"
         >
           Add product
@@ -158,12 +115,17 @@ function ProductList() {
               key={p.id}
               className="flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900 px-4 py-3"
             >
-              <span className="text-neutral-100">{p.name}</span>
+              <span className="text-neutral-100">
+                {p.name}
+                {p.is_non_food ? (
+                  <span className="ml-2 text-xs text-neutral-500">Non-food</span>
+                ) : null}
+              </span>
               <span className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => rename(p)}
-                  aria-label={`Rename ${p.name}`}
+                  onClick={() => setEditing(p)}
+                  aria-label={`Edit ${p.name}`}
                   className="text-sm text-neutral-500 transition hover:text-sky-400"
                 >
                   Edit
@@ -181,6 +143,77 @@ function ProductList() {
           ))}
         </ul>
       )}
+
+      {editing ? <EditModal row={editing} onClose={() => setEditing(null)} /> : null}
     </section>
+  )
+}
+
+function EditModal({ row, onClose }: { row: ProductRow; onClose: () => void }) {
+  const db = usePowerSync()
+  const [form, setForm] = useState(() => toProductForm(row))
+  const [error, setError] = useState<string | null>(null)
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    const problem = await saveProduct(db, form, { id: row.id, isNew: false })
+    setError(problem)
+    if (!problem) onClose()
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit product"
+      // Only a press that starts on the backdrop closes — not a text selection
+      // dragged out of an input.
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose()
+      }}
+    >
+      <form
+        onSubmit={save}
+        className="max-h-full w-full max-w-md space-y-3 overflow-y-auto rounded-lg border border-neutral-700 bg-neutral-900 p-6"
+      >
+        <h2 className="text-lg font-semibold">Edit {row.name}</h2>
+        <label htmlFor="edit-name" className="flex flex-col gap-1 text-xs text-neutral-400">
+          Name
+          <input
+            id="edit-name"
+            // biome-ignore lint/a11y/noAutofocus: moves focus into the dialog when it opens
+            autoFocus
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-sky-500"
+          />
+        </label>
+        <ProductDetailsFields form={form} onChange={setForm} nutritionOpen />
+        {error && (
+          <p role="alert" className="text-sm text-red-400">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-neutral-700 px-4 py-2 text-sm text-neutral-300 hover:border-neutral-500"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="rounded-lg bg-sky-500 px-4 py-2 font-medium text-neutral-950 transition hover:bg-sky-400"
+          >
+            Save
+          </button>
+        </div>
+      </form>
+    </div>
   )
 }

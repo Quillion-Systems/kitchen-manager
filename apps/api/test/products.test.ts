@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { TRPCError } from "@trpc/server"
 import { eq } from "drizzle-orm"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { db } from "../src/db"
 import { household, householdMember } from "../src/db/household"
 import { product } from "../src/db/product"
@@ -31,6 +31,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.delete(user).where(eq(user.id, userId))
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe("products router", () => {
@@ -88,5 +92,85 @@ describe("products router", () => {
     expect(rows).toHaveLength(1)
 
     await caller.products.softDelete({ id })
+  })
+
+  it("defaults to a food item with unknown nutrition", async () => {
+    const caller = createCaller({ db, userId })
+    const created = await caller.products.create({ name: "Plain Product" })
+    expect(created).toMatchObject({ isNonFood: false, nutritionBasis: null, caloriesKcal: null })
+  })
+
+  it("updates only the fields provided, and clears with null", async () => {
+    const caller = createCaller({ db, userId })
+    const { id } = await caller.products.create({
+      name: "Oats",
+      nutritionBasis: "g",
+      caloriesKcal: 380,
+      proteinG: 13.5,
+    })
+    const updated = await caller.products.update({ id, isNonFood: true, caloriesKcal: null })
+    expect(updated).toMatchObject({
+      name: "Oats",
+      isNonFood: true,
+      nutritionBasis: "g",
+      caloriesKcal: null,
+      proteinG: 13.5,
+    })
+  })
+
+  it("reports duplicate names and barcodes as CONFLICT", async () => {
+    const caller = createCaller({ db, userId })
+    await caller.products.create({ name: "Conflict A", barcode: "11111111" })
+    await expect(caller.products.create({ name: "conflict a" })).rejects.toMatchObject({
+      code: "CONFLICT",
+    })
+    await expect(
+      caller.products.create({ name: "Conflict B", barcode: "11111111" }),
+    ).rejects.toMatchObject({ code: "CONFLICT" })
+  })
+
+  it("barcode lookup stores nutrition, and a partial re-upload keeps it", async () => {
+    const caller = createCaller({ db, userId })
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        status: 1,
+        product: {
+          product_name: "Test Cola",
+          serving_quantity: "330",
+          serving_quantity_unit: "ml",
+          nutriments: {
+            "energy-kcal_100g": 44,
+            sugars_100g: 10.9,
+            proteins_100g: 0,
+            fat_100g: -1,
+            sodium_100g: 0.0428,
+          },
+        },
+      }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const result = await caller.products.lookupByBarcode({ code: "22222222" })
+    if (!result.found) throw new Error("expected a hit")
+    const nutrition = {
+      isNonFood: false,
+      nutritionBasis: "ml",
+      servingSize: 330,
+      caloriesKcal: 44,
+      sugarG: 10.9,
+      proteinG: 0,
+      fatG: null,
+      fiberG: null,
+      sodiumMg: 42.8,
+    }
+    expect(result.product).toMatchObject(nutrition)
+
+    // The scan dialogs mirror the hit into local SQLite with only a few columns,
+    // which PowerSync then uploads as a create with the same id.
+    const reuploaded = await caller.products.create({ id: result.product.id, name: "Test Cola" })
+    expect(reuploaded).toMatchObject({ ...nutrition, barcode: "22222222" })
+
+    await caller.products.lookupByBarcode({ code: "22222222" })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

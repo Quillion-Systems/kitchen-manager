@@ -4,6 +4,7 @@ import { product } from "../../db/product"
 import {
   type BarcodeLookupResult,
   barcodeLookupInputSchema,
+  type Nutrition,
   newProductSchema,
   type Product,
   type ProductSource,
@@ -22,6 +23,17 @@ function toProduct(row: typeof product.$inferSelect): Product {
     name: row.name,
     barcode: row.barcode,
     source: row.source as ProductSource,
+    isNonFood: row.isNonFood,
+    nutritionBasis: row.nutritionBasis as Nutrition["nutritionBasis"],
+    servingSize: row.servingSize,
+    caloriesKcal: row.caloriesKcal,
+    proteinG: row.proteinG,
+    carbsG: row.carbsG,
+    sugarG: row.sugarG,
+    fiberG: row.fiberG,
+    fatG: row.fatG,
+    saturatedFatG: row.saturatedFatG,
+    sodiumMg: row.sodiumMg,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
@@ -32,8 +44,25 @@ function toProduct(row: typeof product.$inferSelect): Product {
 // duplicate-name error into a friendlier TRPC CONFLICT.
 const PG_UNIQUE_VIOLATION = "23505"
 
+// Drizzle wraps driver errors in DrizzleQueryError, so the Postgres code lives
+// on `cause`.
 function isUniqueViolation(err: unknown): boolean {
-  return (err as { code?: string })?.code === PG_UNIQUE_VIOLATION
+  const { code, cause } = (err ?? {}) as { code?: string; cause?: { code?: string } }
+  return (cause?.code ?? code) === PG_UNIQUE_VIOLATION
+}
+
+// Blank barcodes become null; undefined stays undefined ("not provided").
+function normalizeBarcode(barcode: string | null | undefined) {
+  return barcode === undefined ? undefined : barcode?.trim() || null
+}
+
+function conflictError(name: string | undefined) {
+  return new TRPCError({
+    code: "CONFLICT",
+    message: name
+      ? `A product named "${name}" or with the same barcode already exists in this household`
+      : "A product with the same barcode already exists in this household",
+  })
 }
 
 // Every query is scoped to ctx.householdId, so ownership is enforced in the
@@ -54,20 +83,23 @@ export const productsRouter = router({
   // "Orange Juice" collide under the (household_id, lower(name)) unique
   // index. Retried uploads (same id, PowerSync recovering a lost ack) upsert
   // — setWhere scopes the conflict update to the owner so a guessed id can
-  // never overwrite another household's row.
+  // never overwrite another household's row. Fields the client didn't send are
+  // undefined, which Drizzle skips: the upsert leaves them as they are, so a
+  // device re-uploading a partial row can't wipe nutrition data.
   create: householdProcedure.input(newProductSchema).mutation(async ({ ctx, input }) => {
+    const { id, ...fields } = input
     const name = input.name.trim()
     if (!name) throw new TRPCError({ code: "BAD_REQUEST", message: "Name is required" })
-    const barcode = input.barcode?.trim() ? input.barcode.trim() : null
-    const values = { householdId: ctx.householdId, name, barcode }
+    const set = { ...fields, name, barcode: normalizeBarcode(input.barcode) }
+    const values = { householdId: ctx.householdId, ...set }
     try {
-      const [row] = input.id
+      const [row] = id
         ? await ctx.db
             .insert(product)
-            .values({ id: input.id, ...values })
+            .values({ id, ...values })
             .onConflictDoUpdate({
               target: product.id,
-              set: { name, barcode },
+              set,
               setWhere: eq(product.householdId, ctx.householdId),
             })
             .returning()
@@ -75,12 +107,7 @@ export const productsRouter = router({
       if (!row) throw new TRPCError({ code: "CONFLICT" })
       return toProduct(row)
     } catch (err) {
-      if (isUniqueViolation(err)) {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message: `A product named "${name}" already exists in this household`,
-        })
-      }
+      if (isUniqueViolation(err)) throw conflictError(name)
       throw err
     }
   }),
@@ -132,6 +159,7 @@ export const productsRouter = router({
             name: hit.name,
             barcode: code,
             source: "open_food_facts",
+            ...hit.nutrition,
           })
           .returning()
         if (!row) return { found: false, code }
@@ -172,8 +200,10 @@ export const productsRouter = router({
     }),
 
   update: householdProcedure.input(updateProductSchema).mutation(async ({ ctx, input }) => {
-    const { id, name } = input
-    const values = name !== undefined ? { name: name.trim() } : {}
+    const { id, ...fields } = input
+    const name = input.name?.trim()
+    if (name === "") throw new TRPCError({ code: "BAD_REQUEST", message: "Name is required" })
+    const values = { ...fields, name, barcode: normalizeBarcode(input.barcode) }
     try {
       const [row] = await ctx.db
         .update(product)
@@ -189,12 +219,7 @@ export const productsRouter = router({
       if (!row) throw new TRPCError({ code: "NOT_FOUND" })
       return toProduct(row)
     } catch (err) {
-      if (isUniqueViolation(err)) {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message: `A product named "${name?.trim()}" already exists in this household`,
-        })
-      }
+      if (isUniqueViolation(err)) throw conflictError(name)
       throw err
     }
   }),

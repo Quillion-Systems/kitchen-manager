@@ -1,3 +1,9 @@
+import {
+  PRODUCTS_QUERY,
+  type ProductRow,
+  saveProduct,
+  toProductForm,
+} from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { randomUUID } from "expo-crypto"
 import { Link } from "expo-router"
@@ -5,7 +11,6 @@ import { useState } from "react"
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,60 +19,32 @@ import {
   View,
 } from "react-native"
 import { BarcodeScanDialog } from "../../components/BarcodeScanDialog"
+import { ProductDetailsFields } from "../../components/ProductDetailsFields"
 
 // Local-first: reads and writes go straight to the on-device SQLite mirror.
 // usePowerSyncQuery is live — it re-runs whenever the product table changes,
 // whether from a local write or a row synced down from the server. The
 // connector uploads local writes to the API in the background (see
 // packages/powersync/src/connector.ts).
-type ProductRow = { id: string; name: string }
-
 export default function Products() {
   const db = usePowerSync()
-  const [name, setName] = useState("")
+  const [form, setForm] = useState(() => toProductForm())
   const [addError, setAddError] = useState<string | null>(null)
   const [editing, setEditing] = useState<ProductRow | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
-  const { data: products, isLoading } = usePowerSyncQuery<ProductRow>(
-    "SELECT id, name FROM product ORDER BY lower(name)",
-  )
+  const { data: products, isLoading } = usePowerSyncQuery<ProductRow>(PRODUCTS_QUERY)
 
   async function add() {
-    setAddError(null)
-    const trimmed = name.trim()
-    if (!trimmed) return
-
-    // Pre-check for duplicates. Local SQLite doesn't enforce the server's
-    // (household_id, lower(name)) unique index; without this check a
-    // duplicate would succeed locally, fail on upload, and get silently
-    // dropped by the connector's fatal-error path. Race-lost duplicates from
-    // concurrent writes on another device still resolve server-side.
-    const existing = await db.getOptional<{ id: string }>(
-      "SELECT id FROM product WHERE lower(name) = lower(?) LIMIT 1",
-      [trimmed],
-    )
-    if (existing) {
-      setAddError(`"${trimmed}" is already in your list.`)
-      return
-    }
-
-    const now = new Date().toISOString()
-    await db.execute("INSERT INTO product (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)", [
-      randomUUID(),
-      trimmed,
-      now,
-      now,
-    ])
-    setName("")
+    if (!form.name.trim()) return
+    const problem = await saveProduct(db, form, { id: randomUUID(), isNew: true })
+    setAddError(problem)
+    if (!problem) setForm(toProductForm())
   }
 
   const remove = (id: string) => db.execute("DELETE FROM product WHERE id = ?", [id])
 
   return (
-    <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <KeyboardAvoidingView style={styles.root} behavior="padding">
       <ScrollView
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
@@ -82,9 +59,9 @@ export default function Products() {
           <TextInput
             testID="product-name-input"
             style={styles.input}
-            value={name}
-            onChangeText={(v) => {
-              setName(v)
+            value={form.name}
+            onChangeText={(name) => {
+              setForm({ ...form, name })
               if (addError) setAddError(null)
             }}
             placeholder="Product name…"
@@ -105,14 +82,15 @@ export default function Products() {
             testID="product-add-button"
             style={({ pressed }) => [
               styles.addButton,
-              (!name.trim() || pressed) && styles.buttonDim,
+              (!form.name.trim() || pressed) && styles.buttonDim,
             ]}
             onPress={add}
-            disabled={!name.trim()}
+            disabled={!form.name.trim()}
           >
             <Text style={styles.addButtonText}>Add</Text>
           </Pressable>
         </View>
+        <ProductDetailsFields form={form} onChange={setForm} />
         {addError ? (
           <Text testID="product-add-error" style={styles.error}>
             {addError}
@@ -129,12 +107,13 @@ export default function Products() {
               <View key={p.id} style={styles.row}>
                 <Text style={styles.rowName} numberOfLines={1}>
                   {p.name}
+                  {p.is_non_food ? <Text style={styles.tag}>{"  "}Non-food</Text> : null}
                 </Text>
                 <View style={styles.rowActions}>
                   <Pressable
                     onPress={() => setEditing(p)}
                     hitSlop={8}
-                    accessibilityLabel={`Rename ${p.name}`}
+                    accessibilityLabel={`Edit ${p.name}`}
                   >
                     <Text style={styles.editButton}>Edit</Text>
                   </Pressable>
@@ -152,7 +131,7 @@ export default function Products() {
         )}
       </ScrollView>
 
-      {editing ? <RenameModal row={editing} onClose={() => setEditing(null)} db={db} /> : null}
+      {editing ? <EditModal row={editing} onClose={() => setEditing(null)} /> : null}
 
       <BarcodeScanDialog
         visible={scannerOpen}
@@ -163,69 +142,42 @@ export default function Products() {
   )
 }
 
-// A minimal cross-platform prompt — RN has no built-in for Android (Alert.prompt
-// is iOS-only), so we render our own Modal. Same duplicate-check as add, but
-// excludes the row being edited so renaming to the same name (or a different
-// case of it) isn't blocked against itself.
-function RenameModal({
-  row,
-  onClose,
-  db,
-}: {
-  row: ProductRow
-  onClose: () => void
-  db: ReturnType<typeof usePowerSync>
-}) {
-  const [value, setValue] = useState(row.name)
+function EditModal({ row, onClose }: { row: ProductRow; onClose: () => void }) {
+  const db = usePowerSync()
+  const [form, setForm] = useState(() => toProductForm(row))
   const [error, setError] = useState<string | null>(null)
 
   async function save() {
-    setError(null)
-    const trimmed = value.trim()
-    if (!trimmed || trimmed === row.name) {
-      onClose()
-      return
-    }
-    const existing = await db.getOptional<{ id: string }>(
-      "SELECT id FROM product WHERE lower(name) = lower(?) AND id != ? LIMIT 1",
-      [trimmed, row.id],
-    )
-    if (existing) {
-      setError(`"${trimmed}" is already in your list.`)
-      return
-    }
-    await db.execute("UPDATE product SET name = ?, updated_at = ? WHERE id = ?", [
-      trimmed,
-      new Date().toISOString(),
-      row.id,
-    ])
-    onClose()
+    const problem = await saveProduct(db, form, { id: row.id, isNew: false })
+    setError(problem)
+    if (!problem) onClose()
   }
 
   return (
-    <Modal
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      // Android tap-outside-to-dismiss doesn't come free — the backdrop Pressable handles it.
-    >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        {/* Inner Pressable stops taps inside the card from bubbling to the backdrop. */}
-        <Pressable style={styles.card} onPress={() => {}}>
-          <Text style={styles.cardTitle}>Rename product</Text>
-          <TextInput
-            style={styles.cardInput}
-            value={value}
-            onChangeText={(v) => {
-              setValue(v)
-              if (error) setError(null)
-            }}
-            autoFocus
-            selectTextOnFocus
-            placeholderTextColor="#525252"
-            returnKeyType="done"
-            onSubmitEditing={save}
-          />
+    <Modal transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAvoidingView style={styles.backdrop} behavior="padding">
+        {/* Sits behind the card, so taps outside it close the modal without the
+            card's ScrollView being nested in a Pressable. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Edit product</Text>
+          <ScrollView
+            style={styles.cardScroll}
+            contentContainerStyle={styles.cardContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <TextInput
+              style={styles.cardInput}
+              value={form.name}
+              onChangeText={(name) => setForm({ ...form, name })}
+              placeholder="Product name…"
+              placeholderTextColor="#525252"
+              accessibilityLabel="Name"
+              returnKeyType="done"
+              onSubmitEditing={save}
+            />
+            <ProductDetailsFields form={form} onChange={setForm} nutritionOpen />
+          </ScrollView>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.cardActions}>
             <Pressable style={styles.cancelButton} onPress={onClose}>
@@ -238,8 +190,8 @@ function RenameModal({
               <Text style={styles.saveButtonText}>Save</Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   )
 }
@@ -300,6 +252,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   rowName: { color: "#e5e5e5", flexShrink: 1, fontSize: 15 },
+  tag: { color: "#737373", fontSize: 12 },
   rowActions: { alignItems: "center", flexDirection: "row", gap: 16, marginLeft: 12 },
   editButton: { color: "#a3a3a3", fontSize: 13 },
   deleteButton: { color: "#737373", fontSize: 18 },
@@ -315,10 +268,13 @@ const styles = StyleSheet.create({
     borderColor: "#262626",
     borderRadius: 12,
     borderWidth: 1,
+    flexShrink: 1,
     gap: 12,
     padding: 20,
     width: "100%",
   },
+  cardScroll: { flexGrow: 0, flexShrink: 1 },
+  cardContent: { gap: 12 },
   cardTitle: { color: "#e5e5e5", fontSize: 16, fontWeight: "600" },
   cardInput: {
     backgroundColor: "#0a0a0a",
