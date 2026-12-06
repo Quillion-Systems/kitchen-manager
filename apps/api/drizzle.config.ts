@@ -24,6 +24,7 @@ export default defineConfig({
     "./src/db/unit.ts",
     "./src/db/inventory.ts",
     "./src/db/product-conversion.ts",
+    "./src/db/location.ts",
   ],
   out: "./drizzle",
   dialect: "postgresql",

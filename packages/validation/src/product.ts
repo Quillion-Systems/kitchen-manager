@@ -37,6 +37,8 @@ export const nutritionSchema = z.object({
 
 export type Nutrition = z.infer<typeof nutritionSchema>
 
+const shelfLife = z.number().int().positive().max(36_500).nullable()
+
 export const productSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(200),
@@ -47,6 +49,10 @@ export const productSchema = z.object({
   source: productSourceSchema,
   isNonFood: z.boolean(),
   ...nutritionSchema.shape,
+  // Default shelf life in days, from purchase and once opened. Both optional;
+  // an inventory item's printed expiry date overrides them.
+  shelfLifeDays: shelfLife,
+  openedShelfLifeDays: shelfLife,
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
   deletedAt: z.string().datetime().nullable(),
@@ -63,6 +69,8 @@ export const newProductSchema = productSchema
     name: true,
     barcode: true,
     isNonFood: true,
+    shelfLifeDays: true,
+    openedShelfLifeDays: true,
   })
   .extend(nutritionSchema.shape)
   .partial()

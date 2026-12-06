@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from "react-native"
+import { HouseholdSettings } from "../../components/HouseholdSettings"
 import { PasswordField } from "../../components/PasswordField"
 import { SubmitButton } from "../../components/SubmitButton"
 import { changePassword, deleteUser, signOut, useSession } from "../../lib/auth-client"
@@ -38,6 +39,8 @@ export default function Settings() {
           <Row label="Name" value={session.user.name} />
           <Row label="Email" value={session.user.email} />
         </Section>
+
+        <HouseholdSettings />
 
         <ChangePasswordSection />
 

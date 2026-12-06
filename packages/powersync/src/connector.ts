@@ -47,6 +47,25 @@ function productFields(data: Record<string, unknown>) {
     fatG: amount(data.fat_g),
     saturatedFatG: amount(data.saturated_fat_g),
     sodiumMg: amount(data.sodium_mg),
+    shelfLifeDays: amount(data.shelf_life_days),
+    openedShelfLifeDays: amount(data.opened_shelf_life_days),
+  }
+}
+
+// Map a local inventory row's optional columns to API fields. Columns missing
+// from the op stay undefined ("leave unchanged"); empty values become null.
+function inventoryFields(data: Record<string, unknown>) {
+  const text = (value: unknown) =>
+    value === undefined ? undefined : value === null || value === "" ? null : String(value)
+  const price = text(data.price)
+  return {
+    locationId: text(data.location_id),
+    expiresAt: text(data.expires_at),
+    // Required server-side; a missing value is left to the server default.
+    purchasedAt: text(data.purchased_at) ?? undefined,
+    openedAt: text(data.opened_at),
+    price: price === undefined || price === null ? price : Number(price),
+    notes: text(data.notes),
   }
 }
 
@@ -153,6 +172,31 @@ export function createConnector(
             continue
           }
 
+          if (op.table === "location") {
+            switch (op.op) {
+              case UpdateType.PUT:
+                await trpc.locations.create.mutate({ id: op.id, name: String(data.name ?? "") })
+                break
+              case UpdateType.PATCH:
+                if (data.name !== undefined) {
+                  await trpc.locations.rename.mutate({ id: op.id, name: String(data.name) })
+                }
+                break
+              case UpdateType.DELETE:
+                await trpc.locations.delete.mutate({ id: op.id })
+                break
+            }
+            continue
+          }
+
+          if (op.table === "household") {
+            // The row is created server-side at sign-up; devices only set the currency.
+            if (op.op === UpdateType.PATCH && typeof data.currency === "string") {
+              await trpc.households.update.mutate({ currency: data.currency })
+            }
+            continue
+          }
+
           if (op.table === "inventory") {
             switch (op.op) {
               case UpdateType.PUT:
@@ -163,29 +207,17 @@ export function createConnector(
                   productId: String(data.product_id ?? ""),
                   qty: Number(data.qty ?? 0),
                   unitId: String(data.unit_id ?? ""),
-                  expiresAt: data.expires_at ? String(data.expires_at) : null,
-                  purchasedAt: data.purchased_at ? String(data.purchased_at) : null,
-                  notes: data.notes ? String(data.notes) : null,
+                  ...inventoryFields(data),
                 })
                 break
               case UpdateType.PATCH:
                 // Only send the fields that changed. productId is intentionally
-                // immutable at the API — a PATCH that tries to change it would
-                // be ignored server-side anyway; we drop it here so the API
-                // doesn't see it at all.
+                // immutable at the API, so it's never sent.
                 await trpc.inventory.update.mutate({
                   id: op.id,
                   ...(data.qty !== undefined ? { qty: Number(data.qty) } : {}),
                   ...(data.unit_id !== undefined ? { unitId: String(data.unit_id) } : {}),
-                  ...(data.expires_at !== undefined
-                    ? { expiresAt: data.expires_at ? String(data.expires_at) : null }
-                    : {}),
-                  ...(data.purchased_at !== undefined
-                    ? { purchasedAt: data.purchased_at ? String(data.purchased_at) : null }
-                    : {}),
-                  ...(data.notes !== undefined
-                    ? { notes: data.notes ? String(data.notes) : null }
-                    : {}),
+                  ...inventoryFields(data),
                 })
                 break
               case UpdateType.DELETE:

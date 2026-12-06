@@ -4,6 +4,7 @@ import { env } from "../env"
 import * as brandSchema from "./brand"
 import * as householdSchema from "./household"
 import * as inventorySchema from "./inventory"
+import * as locationSchema from "./location"
 import * as notesSchema from "./notes"
 import * as productSchema from "./product"
 import * as productConversionSchema from "./product-conversion"
@@ -23,6 +24,7 @@ export const db = drizzle(client, {
     ...productSchema,
     ...unitSchema,
     ...inventorySchema,
+    ...locationSchema,
     ...productConversionSchema,
   },
 })

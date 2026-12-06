@@ -5,7 +5,7 @@ const inputClass =
   "w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-sky-500"
 const labelClass = "flex flex-col gap-1 text-xs text-neutral-400"
 
-// The non-food toggle and nutrition facts, shared by the add form and the edit
+// The non-food toggle, default shelf life, and nutrition facts, shared by the add form and the edit
 // dialog. Nutrition is hidden for non-food items.
 export function ProductDetailsFields({
   form,
@@ -31,6 +31,31 @@ export function ProductDetailsFields({
         />
         Non-food item
       </label>
+
+      <div className="grid grid-cols-2 gap-3">
+        <label htmlFor={`${id}-shelf`} className={labelClass}>
+          Lasts (days, optional)
+          <input
+            id={`${id}-shelf`}
+            inputMode="numeric"
+            value={form.shelfLifeDays}
+            onChange={(e) => onChange({ ...form, shelfLifeDays: e.target.value })}
+            placeholder="e.g. 21"
+            className={inputClass}
+          />
+        </label>
+        <label htmlFor={`${id}-opened-shelf`} className={labelClass}>
+          Lasts once opened (days)
+          <input
+            id={`${id}-opened-shelf`}
+            inputMode="numeric"
+            value={form.openedShelfLifeDays}
+            onChange={(e) => onChange({ ...form, openedShelfLifeDays: e.target.value })}
+            placeholder="e.g. 7"
+            className={inputClass}
+          />
+        </label>
+      </div>
 
       {form.isNonFood ? null : (
         <details open={nutritionOpen} className="rounded-lg border border-neutral-800 px-4 py-3">

@@ -5,6 +5,7 @@ import { admin, bearer, jwt } from "better-auth/plugins"
 import { eq } from "drizzle-orm"
 import { db } from "./db"
 import { household, householdMember } from "./db/household"
+import { DEFAULT_LOCATIONS, location } from "./db/location"
 import * as schema from "./db/schema"
 import { sendEmail } from "./email/mailer"
 import { resetPasswordEmail, verificationEmail } from "./email/templates"
@@ -46,6 +47,9 @@ export const auth = betterAuth({
           const [h] = await db.insert(household).values({ name: "My Kitchen" }).returning()
           if (!h) throw new Error("Failed to create default household")
           await db.insert(householdMember).values({ householdId: h.id, userId: createdUser.id })
+          await db
+            .insert(location)
+            .values(DEFAULT_LOCATIONS.map((name) => ({ householdId: h.id, name })))
           // Auto-promote to admin when the new user's email is in the
           // ADMIN_EMAILS allowlist. Migration 0004 backfills the same rule
           // for users that existed before the plugin landed; this covers

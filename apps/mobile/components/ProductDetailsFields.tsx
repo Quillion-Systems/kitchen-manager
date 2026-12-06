@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-nati
 
 const BASES = ["g", "ml"] as const
 
-// The non-food toggle and nutrition facts, shared by the add form and the edit
+// The non-food toggle, default shelf life, and nutrition facts, shared by the add form and the edit
 // modal. Nutrition is hidden for non-food items.
 export function ProductDetailsFields({
   form,
@@ -42,6 +42,33 @@ export function ProductDetailsFields({
           trackColor={{ true: "#0ea5e9" }}
           accessibilityLabel="Non-food item"
         />
+      </View>
+
+      <View style={styles.grid}>
+        <View style={styles.field}>
+          <Text style={styles.label}>Lasts (days, optional)</Text>
+          <TextInput
+            style={styles.input}
+            value={form.shelfLifeDays}
+            onChangeText={(shelfLifeDays) => onChange({ ...form, shelfLifeDays })}
+            keyboardType="number-pad"
+            placeholder="e.g. 21"
+            placeholderTextColor="#525252"
+            accessibilityLabel="Lasts (days)"
+          />
+        </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Lasts once opened (days)</Text>
+          <TextInput
+            style={styles.input}
+            value={form.openedShelfLifeDays}
+            onChangeText={(openedShelfLifeDays) => onChange({ ...form, openedShelfLifeDays })}
+            keyboardType="number-pad"
+            placeholder="e.g. 7"
+            placeholderTextColor="#525252"
+            accessibilityLabel="Lasts once opened (days)"
+          />
+        </View>
       </View>
 
       {form.isNonFood ? null : (

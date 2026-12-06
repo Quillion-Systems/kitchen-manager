@@ -1,5 +1,5 @@
 import { useTRPCClient } from "@kitchen-manager/api-client"
-import { createConnector } from "@kitchen-manager/powersync"
+import { createConnector, ensureHouseholdCurrency } from "@kitchen-manager/powersync"
 import { PowerSyncContext } from "@powersync/react"
 import { type ReactNode, useEffect } from "react"
 import { authClient } from "./auth-client"
@@ -26,6 +26,10 @@ export function PowerSyncProvider({ children }: { children: ReactNode }) {
           token: data.token,
         }
       }),
+    )
+    // First run in a household: guess its currency from this device's timezone.
+    void ensureHouseholdCurrency(db).catch((err) =>
+      console.error("Could not set household currency", err),
     )
     // On unmount (e.g. a transient session blip flipping to the auth screen),
     // just stop syncing — do NOT clear. The local rows and pending upload queue

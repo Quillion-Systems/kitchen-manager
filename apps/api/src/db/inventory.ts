@@ -1,5 +1,6 @@
 import { index, numeric, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core"
 import { household } from "./household"
+import { location } from "./location"
 import { product } from "./product"
 import { user } from "./schema"
 import { unit } from "./unit"
@@ -33,8 +34,19 @@ export const inventory = pgTable(
     unitId: uuid("unit_id")
       .notNull()
       .references(() => unit.id),
+    // Optional. Deleting the location leaves the item with no location.
+    locationId: uuid("location_id").references(() => location.id, { onDelete: "set null" }),
+    // The printed expiry date. When set it overrides the product's shelf-life
+    // defaults; when null the expiry is worked out from those (client-side).
     expiresAt: timestamp("expires_at", { withTimezone: true }),
-    purchasedAt: timestamp("purchased_at", { withTimezone: true }),
+    // The one user-facing date for "when did we get this". Defaults to now and
+    // can be backdated. (created_at is internal and never shown.)
+    purchasedAt: timestamp("purchased_at", { withTimezone: true }).defaultNow().notNull(),
+    // When the item was opened, if it has been. Produce is marked opened on add
+    // so the product's "once opened" shelf life applies straight away.
+    openedAt: timestamp("opened_at", { withTimezone: true }),
+    // What was paid for this batch, in the household's currency.
+    price: numeric("price", { precision: 12, scale: 2 }),
     notes: text("notes"),
     addedByUserId: text("added_by_user_id").references(() => user.id, {
       onDelete: "set null",

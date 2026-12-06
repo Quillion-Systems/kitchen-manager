@@ -39,6 +39,8 @@ function toProduct(row: typeof product.$inferSelect): Product {
     fatG: row.fatG,
     saturatedFatG: row.saturatedFatG,
     sodiumMg: row.sodiumMg,
+    shelfLifeDays: row.shelfLifeDays,
+    openedShelfLifeDays: row.openedShelfLifeDays,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,

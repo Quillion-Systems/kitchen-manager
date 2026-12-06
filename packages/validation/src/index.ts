@@ -1,4 +1,5 @@
 export { newBrandSchema } from "./brand"
+export { currencySchema, updateHouseholdSchema } from "./household"
 export {
   type Inventory,
   inventoryIdSchema,
@@ -8,6 +9,7 @@ export {
   type UpdateInventory,
   updateInventorySchema,
 } from "./inventory"
+export { locationIdSchema, newLocationSchema, updateLocationSchema } from "./location"
 export {
   type NewNote,
   type Note,
