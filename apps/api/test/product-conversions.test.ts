@@ -4,8 +4,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { db } from "../src/db"
 import { brand } from "../src/db/brand"
 import { household, householdMember } from "../src/db/household"
+import { inventory } from "../src/db/inventory"
 import { productConversion } from "../src/db/product-conversion"
 import { user } from "../src/db/schema"
+import { unit } from "../src/db/unit"
 import { createCallerFactory } from "../src/trpc/init"
 import { appRouter } from "../src/trpc/router"
 
@@ -64,26 +66,105 @@ describe("brands", () => {
   })
 })
 
-describe("product conversions", () => {
-  it("creates and deletes idempotently, one per product and unit", async () => {
-    const { id } = await caller.products.create({ name: "Eggs" })
-    const dozen = conversion(id, "pkg", 12, "ea")
-    await caller.productConversions.create(dozen)
-    await caller.productConversions.create(dozen)
-    await caller.productConversions.create(conversion(id, "ea", 50, "g"))
-    await expect(caller.productConversions.create(conversion(id, "pkg", 6, "ea"))).rejects.toThrow(
-      "CONFLICT",
-    )
+describe("named units", () => {
+  it("creates idempotently, rejects a duplicate name per product, and renames", async () => {
+    const { id: productId } = await caller.products.create({ name: "Olive oil" })
+    const bottle = { id: randomUUID(), productId, name: "bottle" }
+    await caller.productUnits.create(bottle)
+    await caller.productUnits.create(bottle)
+    await expect(
+      caller.productUnits.create({ id: randomUUID(), productId, name: "Bottle" }),
+    ).rejects.toMatchObject({ code: "CONFLICT" })
+    // Another product can have its own "bottle".
+    const { id: vinegar } = await caller.products.create({ name: "Vinegar" })
+    await caller.productUnits.create({ id: randomUUID(), productId: vinegar, name: "bottle" })
 
-    await caller.productConversions.delete({ id: dozen.id })
-    await caller.productConversions.delete({ id: dozen.id })
-    await caller.productConversions.create(conversion(id, "pkg", 6, "ea"))
+    await expect(caller.productUnits.rename({ id: bottle.id, name: "tin" })).resolves.toMatchObject(
+      { name: "tin" },
+    )
+    // Named units never appear in the standard list.
+    expect((await caller.units.list()).some((u) => u.name === "tin")).toBe(false)
   })
 
-  it("rejects same-category units and other households", async () => {
+  it("is private to the household and can't be used by another product", async () => {
+    const { id: productId } = await caller.products.create({ name: "Rice" })
+    const bag = { id: randomUUID(), productId, name: "big bag" }
+    await expect(stranger.productUnits.create(bag)).rejects.toThrow("NOT_FOUND")
+    await caller.productUnits.create(bag)
+    await expect(stranger.productUnits.rename({ id: bag.id, name: "mine" })).rejects.toThrow(
+      "NOT_FOUND",
+    )
+
+    const { id: other } = await caller.products.create({ name: "Beans" })
+    await expect(
+      caller.productConversions.create({
+        id: randomUUID(),
+        productId: other,
+        fromUnitId: bag.id,
+        amount: 1,
+        toUnitId: unitIds.kg as string,
+      }),
+    ).rejects.toThrow("Unknown unit")
+  })
+
+  it("deleting removes its conversions, but not while inventory uses it", async () => {
+    const { id: productId } = await caller.products.create({ name: "Juice" })
+    const carton = { id: randomUUID(), productId, name: "carton" }
+    await caller.productUnits.create(carton)
+    const row = {
+      id: randomUUID(),
+      productId,
+      fromUnitId: carton.id,
+      amount: 1,
+      toUnitId: unitIds.L as string,
+    }
+    await caller.productConversions.create(row)
+
+    const item = await caller.inventory.create({ productId, qty: 2, unitId: carton.id })
+    await expect(caller.productUnits.delete({ id: carton.id })).rejects.toThrow("still uses")
+
+    await caller.inventory.softDelete({ id: item.id })
+    await db.delete(inventory).where(eq(inventory.id, item.id))
+    await caller.productUnits.delete({ id: carton.id })
+    await caller.productUnits.delete({ id: carton.id })
+    expect(
+      await db.select().from(productConversion).where(eq(productConversion.id, row.id)),
+    ).toHaveLength(0)
+  })
+})
+
+describe("product conversions", () => {
+  it("accepts named and standard units on either side, one row per pair", async () => {
+    const { id: productId } = await caller.products.create({ name: "Beer" })
+    const bottle = { id: randomUUID(), productId, name: "bottle" }
+    const caseUnit = { id: randomUUID(), productId, name: "case" }
+    await caller.productUnits.create(bottle)
+    await caller.productUnits.create(caseUnit)
+
+    const make = (from: string, amount: number, to: string) => ({
+      id: randomUUID(),
+      productId,
+      fromUnitId: from,
+      amount,
+      toUnitId: to,
+    })
+    const perBottle = make(bottle.id, 355, unitIds.mL as string)
+    await caller.productConversions.create(perBottle)
+    await caller.productConversions.create(perBottle)
+    await caller.productConversions.create(make(caseUnit.id, 24, bottle.id))
+    await expect(
+      caller.productConversions.create(make(bottle.id, 330, unitIds.mL as string)),
+    ).rejects.toThrow("CONFLICT")
+
+    await caller.productConversions.delete({ id: perBottle.id })
+    await caller.productConversions.delete({ id: perBottle.id })
+    await caller.productConversions.create(make(bottle.id, 330, unitIds.mL as string))
+  })
+
+  it("rejects standard units that already convert, and other households", async () => {
     const { id } = await caller.products.create({ name: "Flour" })
     await expect(caller.productConversions.create(conversion(id, "kg", 5, "g"))).rejects.toThrow(
-      "different categories",
+      "already convert",
     )
     await expect(
       stranger.productConversions.create(conversion(id, "cup", 120, "g")),
@@ -121,14 +202,17 @@ describe("barcode lookup", () => {
       .where(eq(brand.id, first.brandId as string))
     expect(saved?.name).toBe("De Cecco")
 
+    // The package size becomes a named unit "Package" = 500 g.
     const [size] = await db
-      .select()
+      .select({
+        amount: productConversion.amount,
+        toUnitId: productConversion.toUnitId,
+        from: unit,
+      })
       .from(productConversion)
+      .innerJoin(unit, eq(unit.id, productConversion.fromUnitId))
       .where(eq(productConversion.productId, first.id))
-    expect(size).toMatchObject({
-      fromUnitId: unitIds.pkg,
-      amount: 500,
-      toUnitId: unitIds.g,
-    })
+    expect(size).toMatchObject({ amount: 500, toUnitId: unitIds.g })
+    expect(size?.from).toMatchObject({ name: "Package", category: "product", productId: first.id })
   })
 })

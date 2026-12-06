@@ -2,6 +2,10 @@ import {
   formatPrice,
   formatQty,
   freshnessLabel,
+  GRAPH_CONVERSIONS_QUERY,
+  GRAPH_UNITS_QUERY,
+  type GraphConversion,
+  type GraphUnit,
   HOUSEHOLD_QUERY,
   type HouseholdRow,
   INVENTORY_LIST_QUERY,
@@ -10,11 +14,14 @@ import {
   LOCATIONS_QUERY,
   type LocationRow,
   lastDetailsForProduct,
+  makeConverter,
   markOpened,
   openedLabel,
+  roundAmount,
   saveInventory,
   sortInventory,
   toInventoryForm,
+  UNITS_FOR_PRODUCT_QUERY,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { randomUUID } from "expo-crypto"
@@ -38,7 +45,7 @@ import { useSession } from "../../lib/auth-client"
 type ProductRow = { id: string; name: string }
 type UnitRow = { id: string; abbreviation: string; category: string }
 type Db = ReturnType<typeof usePowerSync>
-type FieldOptions = { units: UnitRow[]; locations: LocationRow[]; currency: string | null }
+type FieldOptions = { locations: LocationRow[]; currency: string | null }
 
 export default function Inventory() {
   const db = usePowerSync()
@@ -48,15 +55,24 @@ export default function Inventory() {
   const { data: products } = usePowerSyncQuery<ProductRow>(
     "SELECT id, name FROM product ORDER BY lower(name)",
   )
-  const { data: units } = usePowerSyncQuery<UnitRow>(
-    "SELECT id, abbreviation, category FROM unit ORDER BY category, abbreviation",
-  )
+  const { data: graphUnits } = usePowerSyncQuery<GraphUnit>(GRAPH_UNITS_QUERY)
+  const { data: graphConversions } = usePowerSyncQuery<GraphConversion>(GRAPH_CONVERSIONS_QUERY)
   const { data: locations } = usePowerSyncQuery<LocationRow>(LOCATIONS_QUERY)
   const { data: households } = usePowerSyncQuery<HouseholdRow>(HOUSEHOLD_QUERY)
   const currency = households[0]?.currency ?? null
   const { data: unsorted, isLoading } = usePowerSyncQuery<InventoryListRow>(INVENTORY_LIST_QUERY)
   const rows = sortInventory(unsorted)
-  const options = { units, locations, currency }
+  const options = { locations, currency }
+
+  // "2 bottle (600 mL)": a named unit also shows what it holds, when known.
+  const converted = (row: InventoryListRow) => {
+    if (row.unit_category !== "product") return ""
+    const found = makeConverter(graphUnits, graphConversions, row.product_id).inStandardUnit(
+      formatQty(row.qty),
+      row.unit_id,
+    )
+    return found ? ` (${roundAmount(found.amount)} ${found.abbreviation})` : ""
+  }
 
   const [editing, setEditing] = useState<InventoryListRow | null>(null)
 
@@ -112,6 +128,7 @@ export default function Inventory() {
                     </Text>
                     <Text style={styles.rowQty}>
                       {formatQty(row.qty)} {row.unit_abbrev ?? ""}
+                      {converted(row)}
                     </Text>
                   </View>
                   {row.location_name ? (
@@ -166,7 +183,6 @@ export default function Inventory() {
 function InventoryFields({
   form,
   onChange,
-  units,
   locations,
   currency,
   testIDPrefix,
@@ -176,9 +192,21 @@ function InventoryFields({
   testIDPrefix?: string
 }) {
   const set = (patch: Partial<InventoryForm>) => onChange({ ...form, ...patch })
+  // The product's named units, then the standard ones.
+  const { data: units } = usePowerSyncQuery<UnitRow>(UNITS_FOR_PRODUCT_QUERY, [form.productId])
+
+  // After switching product, a named unit of the old one no longer applies.
+  useEffect(() => {
+    if (units.length > 0 && !units.some((u) => u.id === form.unitId)) {
+      const fallback = units.find((u) => u.category !== "product") ?? units[0]
+      if (fallback) onChange({ ...form, unitId: fallback.id })
+    }
+  }, [units, form, onChange])
+  const unitText = (u: UnitRow) =>
+    u.category === "product" ? u.abbreviation : `${u.abbreviation} · ${u.category}`
   const tid = (name: string) => (testIDPrefix ? `${testIDPrefix}-${name}` : undefined)
   const selectedUnit = units.find((u) => u.id === form.unitId)
-  const unitLabel = selectedUnit ? `${selectedUnit.abbreviation} · ${selectedUnit.category}` : ""
+  const unitLabel = selectedUnit ? unitText(selectedUnit) : ""
   const locationOptions = [
     { id: "", label: "No location" },
     ...locations.map((l) => ({ id: l.id, label: l.name })),
@@ -205,7 +233,7 @@ function InventoryFields({
           label="Unit"
           value={form.unitId}
           displayValue={unitLabel}
-          options={units.map((u) => ({ id: u.id, label: `${u.abbreviation} · ${u.category}` }))}
+          options={units.map((u) => ({ id: u.id, label: unitText(u) }))}
           onChange={(unitId) => set({ unitId })}
           style={{ flex: 1 }}
         />
@@ -299,7 +327,6 @@ function AddForm({
   const [form, setForm] = useState(() => toInventoryForm())
   const [error, setError] = useState<string | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
-  const { units } = options
 
   // Picking a product prefills location and "opened" from the last time it was added.
   const chooseProduct = useCallback(
@@ -321,9 +348,6 @@ function AddForm({
   useEffect(() => {
     if (!form.productId && products[0]) chooseProduct(products[0].id)
   }, [products, form.productId, chooseProduct])
-  useEffect(() => {
-    if (!form.unitId && units[0]) setForm((f) => ({ ...f, unitId: units[0]?.id ?? "" }))
-  }, [units, form.unitId])
 
   async function submit() {
     const problem = await saveInventory(db, form, { isNew: true, id: randomUUID(), userId })

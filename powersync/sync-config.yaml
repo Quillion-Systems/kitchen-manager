@@ -41,10 +41,14 @@ streams:
     auto_subscribe: true
     query: SELECT id, name, currency FROM household WHERE id = auth.parameter('household_id')
 
-  # Global reference data — the seeded units. No household scoping; every
-  # signed-in client gets the same list. No tombstone handling either (units
-  # aren't soft-deletable). The server never mutates this table at runtime
-  # today, so clients effectively hydrate once per fresh install.
+  # Standard units — global reference data seeded by migrations. No household
+  # scoping; every signed-in client gets the same list. No tombstone handling
+  # (they're never deleted at runtime).
   unit:
     auto_subscribe: true
-    query: SELECT * FROM unit
+    query: SELECT * FROM unit WHERE product_id IS NULL
+  # Named units ("bottle", "big bag") for this household's products. Same local
+  # table as the standard units.
+  product_unit:
+    auto_subscribe: true
+    query: SELECT * FROM unit WHERE household_id = auth.parameter('household_id')
