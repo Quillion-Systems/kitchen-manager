@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server"
 import { and, eq, isNull } from "drizzle-orm"
 import { inventory } from "../../db/inventory"
+import { inventoryEvent } from "../../db/inventory-event"
 import { product } from "../../db/product"
 import { unit } from "../../db/unit"
 import { newProductUnitSchema, renameProductUnitSchema, unitIdSchema } from "../../domain"
@@ -73,8 +74,8 @@ export const productUnitsRouter = router({
     }
   }),
 
-  // Deletes the unit and its conversions. Refused while inventory (including
-  // soft-deleted rows, which history will need) still uses it. Deleting a
+  // Deletes the unit and its conversions. Refused while inventory or its
+  // history (soft-deleted rows included) still uses it. Deleting a
   // missing row succeeds, so a retried upload doesn't error.
   delete: householdProcedure.input(unitIdSchema).mutation(async ({ ctx, input }) => {
     const [inUse] = await ctx.db
@@ -82,7 +83,14 @@ export const productUnitsRouter = router({
       .from(inventory)
       .where(and(eq(inventory.unitId, input.id), eq(inventory.householdId, ctx.householdId)))
       .limit(1)
-    if (inUse) {
+    const [inHistory] = await ctx.db
+      .select({ id: inventoryEvent.id })
+      .from(inventoryEvent)
+      .where(
+        and(eq(inventoryEvent.unitId, input.id), eq(inventoryEvent.householdId, ctx.householdId)),
+      )
+      .limit(1)
+    if (inUse || inHistory) {
       throw new TRPCError({ code: "CONFLICT", message: "Inventory still uses this unit" })
     }
     await ctx.db

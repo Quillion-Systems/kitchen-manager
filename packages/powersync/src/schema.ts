@@ -88,6 +88,23 @@ const inventory = new Table({
   updated_at: column.text,
 })
 
+// An inventory item's history: used, wasted, adjusted (a signed correction),
+// moved (location_id = where to), opened. The amount left is calculated from
+// these; see history.ts. `qty` is text like inventory.qty. user_id is set by
+// the server from whoever logged it.
+const inventory_event = new Table({
+  inventory_id: column.text,
+  kind: column.text,
+  qty: column.text,
+  unit_id: column.text,
+  reason: column.text,
+  location_id: column.text,
+  occurred_at: column.text,
+  user_id: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+})
+
 // "1 from_unit of this product = amount to_unit", e.g. 1 bottle = 300 ml.
 const product_conversion = new Table({
   product_id: column.text,
@@ -119,5 +136,6 @@ export const AppSchema = new Schema({
   product,
   unit,
   inventory,
+  inventory_event,
   product_conversion,
 })

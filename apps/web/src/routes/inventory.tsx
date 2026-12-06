@@ -1,6 +1,9 @@
 import {
+  AMOUNT_EVENTS_QUERY,
+  type AmountEvent,
+  type AmountLeft,
+  deleteInventory,
   formatPrice,
-  formatQty,
   freshnessLabel,
   GRAPH_CONVERSIONS_QUERY,
   GRAPH_UNITS_QUERY,
@@ -17,16 +20,19 @@ import {
   makeConverter,
   markOpened,
   openedLabel,
-  roundAmount,
   saveInventory,
   sortInventory,
   toInventoryForm,
   UNITS_FOR_PRODUCT_QUERY,
+  uncountedLabel,
+  withAmountLeft,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { type FormEvent, useEffect, useState } from "react"
 import { BarcodeScanDialog } from "#/components/barcode-scan-dialog"
+import { amountText, HistoryDialog, UseDialog } from "#/components/inventory-history"
+import { ProductUnitsDialog } from "#/components/product-units-dialog"
 import { useSession } from "#/lib/auth-client"
 import { PowerSyncProvider } from "#/lib/powersync/provider"
 
@@ -83,32 +89,133 @@ type Db = ReturnType<typeof usePowerSync>
 const inputClass =
   "w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-neutral-100 outline-none focus:border-sky-500"
 
+// What a row's dialogs need: the item, and its amount left.
+type Listed = { row: InventoryListRow; amount: AmountLeft }
+
 function InventoryList({ userId }: { userId: string }) {
   const db = usePowerSync()
   const [editing, setEditing] = useState<InventoryListRow | null>(null)
+  // Dialogs by item id, so they follow the item's live amount left.
+  const [using, setUsing] = useState<string | null>(null)
+  const [historyOf, setHistoryOf] = useState<string | null>(null)
+  const [conversionsFor, setConversionsFor] = useState<{ id: string; name: string } | null>(null)
+  const [showFinished, setShowFinished] = useState(false)
 
   const { data: products } = usePowerSyncQuery<ProductRow>(
     "SELECT id, name FROM product ORDER BY lower(name)",
   )
   const { data: graphUnits } = usePowerSyncQuery<GraphUnit>(GRAPH_UNITS_QUERY)
   const { data: graphConversions } = usePowerSyncQuery<GraphConversion>(GRAPH_CONVERSIONS_QUERY)
+  const { data: events } = usePowerSyncQuery<AmountEvent>(AMOUNT_EVENTS_QUERY)
   const { data: locations } = usePowerSyncQuery<LocationRow>(LOCATIONS_QUERY)
   const { data: households } = usePowerSyncQuery<HouseholdRow>(HOUSEHOLD_QUERY)
   const currency = households[0]?.currency ?? null
   const { data: unsorted, isLoading } = usePowerSyncQuery<InventoryListRow>(INVENTORY_LIST_QUERY)
-  const rows = sortInventory(unsorted)
+  const listed = withAmountLeft(sortInventory(unsorted), events, graphUnits, graphConversions)
+  // Used up: off the main list, history kept.
+  const current = listed.filter((item) => !item.amount.finished)
+  const finished = listed.filter((item) => item.amount.finished)
 
-  const remove = (id: string) => db.execute("DELETE FROM inventory WHERE id = ?", [id])
   const options = { locations, currency }
+  const converterFor = (productId: string) => makeConverter(graphUnits, graphConversions, productId)
+  const find = (id: string | null) => listed.find((item) => item.row.id === id)
+  const usingItem = find(using)
+  const historyItem = find(historyOf)
+  const addConversion = (row: InventoryListRow) =>
+    setConversionsFor({ id: row.product_id, name: row.product_name ?? "—" })
 
-  // "2 bottle (600 mL)": a named unit also shows what it holds, when known.
-  const converted = (row: InventoryListRow) => {
-    if (row.unit_category !== "product") return null
-    const found = makeConverter(graphUnits, graphConversions, row.product_id).inStandardUnit(
-      formatQty(row.qty),
-      row.unit_id,
+  const renderRow = ({ row, amount }: Listed) => {
+    const opened = openedLabel(row)
+    const name = row.product_name ?? "row"
+    const warning = uncountedLabel(amount.uncounted)
+    return (
+      <li
+        key={row.id}
+        className="flex items-start justify-between gap-4 rounded-lg border border-neutral-800 bg-neutral-900 px-4 py-3"
+      >
+        <div className="flex-1 space-y-0.5">
+          <div className="text-neutral-100">
+            <span className="font-medium">{row.product_name ?? "—"}</span>
+            <span className="text-neutral-400"> · </span>
+            <span data-testid="row-amount">
+              {amount.finished
+                ? "Used up"
+                : amountText(amount.left, row, converterFor(row.product_id).inStandardUnit)}
+            </span>
+            {row.location_name ? (
+              <span className="ml-2 rounded border border-neutral-700 px-1.5 py-0.5 text-xs text-neutral-400">
+                {row.location_name}
+              </span>
+            ) : null}
+          </div>
+          <div className="text-xs text-neutral-400">
+            {[freshnessLabel(row), opened, row.price ? formatPrice(row.price, currency) : null]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+          {warning ? (
+            <div className="text-xs text-amber-300">
+              {warning}{" "}
+              <button
+                type="button"
+                onClick={() => addConversion(row)}
+                className="text-sky-400 hover:underline"
+              >
+                Add a conversion
+              </button>
+            </div>
+          ) : null}
+          {row.notes ? <div className="text-xs text-neutral-500">{row.notes}</div> : null}
+        </div>
+        <span className="flex items-center gap-3 text-sm">
+          {amount.finished ? null : (
+            <button
+              type="button"
+              onClick={() => setUsing(row.id)}
+              aria-label={`Use ${name}`}
+              className="font-medium text-sky-400 transition hover:text-sky-300"
+            >
+              Use
+            </button>
+          )}
+          {opened || amount.finished ? null : (
+            <button
+              type="button"
+              onClick={() => markOpened(db, row.id)}
+              aria-label={`Mark ${name} opened`}
+              className="text-neutral-500 transition hover:text-sky-400"
+            >
+              Mark opened
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setHistoryOf(row.id)}
+            aria-label={`History of ${name}`}
+            className="text-neutral-500 transition hover:text-sky-400"
+          >
+            History
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing(row)}
+            aria-label={`Edit ${name}`}
+            className="text-neutral-500 transition hover:text-sky-400"
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => deleteInventory(db, row.id)}
+            aria-label={`Delete ${name}`}
+            title="Delete (for items added by mistake)"
+            className="text-neutral-600 transition hover:text-red-400"
+          >
+            ✕
+          </button>
+        </span>
+      </li>
     )
-    return found ? ` (${roundAmount(found.amount)} ${found.abbreviation})` : null
   }
 
   return (
@@ -125,78 +232,54 @@ function InventoryList({ userId }: { userId: string }) {
           </Link>{" "}
           first, then come back to log inventory for it.
         </p>
-      ) : rows.length === 0 ? (
-        <p className="text-sm text-neutral-500">No inventory yet — add your first above.</p>
+      ) : current.length === 0 ? (
+        <p className="text-sm text-neutral-500">
+          {finished.length ? "Everything's used up." : "No inventory yet — add your first above."}
+        </p>
       ) : (
-        <ul className="space-y-2">
-          {rows.map((row) => {
-            const opened = openedLabel(row)
-            return (
-              <li
-                key={row.id}
-                className="flex items-start justify-between gap-4 rounded-lg border border-neutral-800 bg-neutral-900 px-4 py-3"
-              >
-                <div className="flex-1 space-y-0.5">
-                  <div className="text-neutral-100">
-                    <span className="font-medium">{row.product_name ?? "—"}</span>
-                    <span className="text-neutral-400"> · </span>
-                    <span>
-                      {formatQty(row.qty)} {row.unit_abbrev ?? ""}
-                      <span className="text-neutral-400">{converted(row)}</span>
-                    </span>
-                    {row.location_name ? (
-                      <span className="ml-2 rounded border border-neutral-700 px-1.5 py-0.5 text-xs text-neutral-400">
-                        {row.location_name}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="text-xs text-neutral-400">
-                    {[
-                      freshnessLabel(row),
-                      opened,
-                      row.price ? formatPrice(row.price, currency) : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </div>
-                  {row.notes ? <div className="text-xs text-neutral-500">{row.notes}</div> : null}
-                </div>
-                <span className="flex items-center gap-3">
-                  {opened ? null : (
-                    <button
-                      type="button"
-                      onClick={() => markOpened(db, row.id)}
-                      aria-label={`Mark ${row.product_name ?? "row"} opened`}
-                      className="text-sm text-neutral-500 transition hover:text-sky-400"
-                    >
-                      Mark opened
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setEditing(row)}
-                    aria-label={`Edit ${row.product_name ?? "row"}`}
-                    className="text-sm text-neutral-500 transition hover:text-sky-400"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => remove(row.id)}
-                    aria-label={`Delete ${row.product_name ?? "row"}`}
-                    className="text-neutral-600 transition hover:text-red-400"
-                  >
-                    ✕
-                  </button>
-                </span>
-              </li>
-            )
-          })}
-        </ul>
+        <ul className="space-y-2">{current.map(renderRow)}</ul>
       )}
+
+      {finished.length > 0 ? (
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowFinished((v) => !v)}
+            className="text-sm text-neutral-500 hover:text-neutral-300"
+          >
+            {showFinished ? "Hide" : "Show"} used up ({finished.length})
+          </button>
+          {showFinished ? (
+            <ul className="space-y-2 opacity-70">{finished.map(renderRow)}</ul>
+          ) : null}
+        </div>
+      ) : null}
 
       {editing ? (
         <EditModal db={db} row={editing} {...options} onClose={() => setEditing(null)} />
+      ) : null}
+      {usingItem ? (
+        <UseDialog
+          row={usingItem.row}
+          convert={converterFor(usingItem.row.product_id).convert}
+          onAddConversion={() => addConversion(usingItem.row)}
+          onClose={() => setUsing(null)}
+        />
+      ) : null}
+      {historyItem ? (
+        <HistoryDialog
+          row={historyItem.row}
+          amount={historyItem.amount}
+          currency={currency}
+          convert={converterFor(historyItem.row.product_id).convert}
+          inStandardUnit={converterFor(historyItem.row.product_id).inStandardUnit}
+          onAddConversion={() => addConversion(historyItem.row)}
+          onClose={() => setHistoryOf(null)}
+        />
+      ) : null}
+      {/* Last, so it stacks above the dialog that opened it. */}
+      {conversionsFor ? (
+        <ProductUnitsDialog product={conversionsFor} onClose={() => setConversionsFor(null)} />
       ) : null}
     </section>
   )
@@ -230,7 +313,7 @@ function InventoryFields({
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Labeled label="Quantity" htmlFor={`${idPrefix}-qty`}>
+        <Labeled label="Amount bought" htmlFor={`${idPrefix}-qty`}>
           <input
             id={`${idPrefix}-qty`}
             inputMode="decimal"
@@ -444,6 +527,7 @@ function EditModal({
       isNew: false,
       id: row.id,
       previousOpenedAt: row.opened_at,
+      previousLocationId: row.location_id,
     })
     setError(problem)
     if (!problem) onClose()

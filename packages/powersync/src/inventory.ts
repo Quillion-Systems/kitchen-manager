@@ -1,4 +1,5 @@
 import type { AbstractPowerSyncDatabase } from "@powersync/common"
+import { addEvent } from "./events"
 
 // Inventory list, form, and local writes, shared by the web and mobile screens
 // so the two can't drift. Only the rendering differs.
@@ -176,7 +177,12 @@ export async function saveInventory(
   form: InventoryForm,
   target:
     | { isNew: true; id: string; userId: string }
-    | { isNew: false; id: string; previousOpenedAt: string | null },
+    | {
+        isNew: false
+        id: string
+        previousOpenedAt: string | null
+        previousLocationId: string | null
+      },
 ): Promise<string | null> {
   if (!form.productId) return "Choose a product."
   if (!form.unitId) return "Choose a unit."
@@ -232,22 +238,43 @@ export async function saveInventory(
     )
   } else {
     const assignments = Object.keys(values).map((column) => `${column} = ?`)
-    await db.execute(`UPDATE inventory SET ${assignments.join(", ")} WHERE id = ?`, [
-      ...Object.values(values),
-      target.id,
-    ])
+    // A new location or opening it goes in the item's history too.
+    await db.writeTransaction(async (tx) => {
+      await tx.execute(`UPDATE inventory SET ${assignments.join(", ")} WHERE id = ?`, [
+        ...Object.values(values),
+        target.id,
+      ])
+      if (values.location_id !== target.previousLocationId) {
+        await addEvent(tx, target.id, { kind: "moved", location_id: values.location_id })
+      }
+      if (values.opened_at && !previousOpenedAt) {
+        await addEvent(tx, target.id, { kind: "opened" })
+      }
+    })
   }
   return null
 }
 
 export const markOpened = (db: AbstractPowerSyncDatabase, id: string) => {
   const now = new Date().toISOString()
-  return db.execute("UPDATE inventory SET opened_at = ?, updated_at = ? WHERE id = ?", [
-    now,
-    now,
-    id,
-  ])
+  return db.writeTransaction(async (tx) => {
+    await tx.execute("UPDATE inventory SET opened_at = ?, updated_at = ? WHERE id = ?", [
+      now,
+      now,
+      id,
+    ])
+    await addEvent(tx, id, { kind: "opened", occurred_at: now })
+  })
 }
+
+// For an item added by mistake. (A used-up item isn't deleted: it drops off
+// the list with its history kept.) The server removes the history too; doing
+// it here as well clears it from this device straight away.
+export const deleteInventory = (db: AbstractPowerSyncDatabase, id: string) =>
+  db.writeTransaction(async (tx) => {
+    await tx.execute("DELETE FROM inventory_event WHERE inventory_id = ?", [id])
+    await tx.execute("DELETE FROM inventory WHERE id = ?", [id])
+  })
 
 // The location and opened state from the last time this product was added, to
 // prefill the add form. Produce marked opened once comes up opened again.

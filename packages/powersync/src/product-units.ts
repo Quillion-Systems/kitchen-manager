@@ -108,6 +108,13 @@ export async function deleteNamedUnit(
   if (used.n > 0) {
     return `${used.n} inventory ${used.n === 1 ? "item uses" : "items use"} this unit. Change ${used.n === 1 ? "it" : "them"} first.`
   }
+  const logged = await db.get<{ n: number }>(
+    "SELECT count(*) AS n FROM inventory_event WHERE unit_id = ?",
+    [id],
+  )
+  if (logged.n > 0) {
+    return `${logged.n} inventory history ${logged.n === 1 ? "entry uses" : "entries use"} this unit.`
+  }
   await db.writeTransaction(async (tx) => {
     await tx.execute("DELETE FROM product_conversion WHERE from_unit_id = ? OR to_unit_id = ?", [
       id,
@@ -242,9 +249,28 @@ export function makeConverter(
         return Boolean(u && u.product_id === null && u.category !== "product")
       })
       const unit = found && byId.get(found.unitId)
-      return found && unit ? { amount: qty * found.factor, abbreviation: unit.abbreviation } : null
+      if (!found || !unit) return null
+      return metricSize(qty * found.factor, unit)
     },
   }
+}
+
+// Metric amounts read best in whichever of g/kg or mL/L keeps them between 1
+// and 1000: 800 g rather than 0.8 kg, 8.52 L rather than 8520 mL. Other units
+// are left as they are.
+const METRIC: Record<string, [small: string, large: string]> = {
+  g: ["g", "kg"],
+  kg: ["g", "kg"],
+  mL: ["mL", "L"],
+  L: ["mL", "L"],
+}
+function metricSize(amount: number, unit: GraphUnit): { amount: number; abbreviation: string } {
+  const pair = METRIC[unit.abbreviation]
+  if (!pair) return { amount, abbreviation: unit.abbreviation }
+  const base = amount * Number(unit.to_base_factor)
+  return Math.abs(base) >= 1000
+    ? { amount: base / 1000, abbreviation: pair[1] }
+    : { amount: base, abbreviation: pair[0] }
 }
 
 // Rounds a converted amount for display: whole numbers from 100 up, otherwise

@@ -60,10 +60,12 @@ describe("makeConverter", () => {
     expect(rice.convert(1, "bag", "ea")).toBeNull()
   })
 
-  it("finds the nearest standard unit for a named unit", () => {
+  it("finds the nearest standard unit for a named unit, sized g/kg or mL/L", () => {
     const beer = makeConverter(units, conversions, "beer")
     expect(beer.inStandardUnit(2, "bottle")).toEqual({ amount: 710, abbreviation: "mL" })
-    expect(beer.inStandardUnit(1, "case")?.amount).toBeCloseTo(8520)
+    const kase = beer.inStandardUnit(1, "case")
+    expect(kase?.abbreviation).toBe("L")
+    expect(kase?.amount).toBeCloseTo(8.52)
     expect(beer.inStandardUnit(1, "g")).toBeNull()
     expect(makeConverter(units, [], "beer").inStandardUnit(1, "bottle")).toBeNull()
   })

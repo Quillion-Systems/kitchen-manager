@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server"
 import { and, asc, eq, isNull } from "drizzle-orm"
 import { inventory } from "../../db/inventory"
+import { inventoryEvent } from "../../db/inventory-event"
 import { location } from "../../db/location"
 import {
   type Inventory,
@@ -142,22 +143,29 @@ export const inventoryRouter = router({
     return toInventory(row)
   }),
 
-  // Soft delete: stamp deletedAt, don't remove the row. Sync rules filter
-  // deleted rows out of client devices; the row stays server-side for the
-  // future movement/history table to reference.
+  // Soft delete, for an item added by mistake: stamp deletedAt on the item and
+  // its history, so both drop out of the sync rules. (An item that's been used
+  // up isn't deleted; it just has nothing left.)
   softDelete: householdProcedure.input(inventoryIdSchema).mutation(async ({ ctx, input }) => {
-    const [row] = await ctx.db
-      .update(inventory)
-      .set({ deletedAt: new Date() })
-      .where(
-        and(
-          eq(inventory.id, input.id),
-          eq(inventory.householdId, ctx.householdId),
-          isNull(inventory.deletedAt),
-        ),
-      )
-      .returning()
-    if (!row) throw new TRPCError({ code: "NOT_FOUND" })
-    return toInventory(row)
+    return ctx.db.transaction(async (tx) => {
+      const deletedAt = new Date()
+      const [row] = await tx
+        .update(inventory)
+        .set({ deletedAt })
+        .where(
+          and(
+            eq(inventory.id, input.id),
+            eq(inventory.householdId, ctx.householdId),
+            isNull(inventory.deletedAt),
+          ),
+        )
+        .returning()
+      if (!row) throw new TRPCError({ code: "NOT_FOUND" })
+      await tx
+        .update(inventoryEvent)
+        .set({ deletedAt })
+        .where(and(eq(inventoryEvent.inventoryId, row.id), isNull(inventoryEvent.deletedAt)))
+      return toInventory(row)
+    })
   }),
 })
