@@ -25,6 +25,7 @@ const OFF_FIELDS = [
   "nutriments",
   "serving_quantity",
   "serving_quantity_unit",
+  "product_quantity",
   "product_quantity_unit",
 ].join(",")
 
@@ -37,6 +38,7 @@ type OffApiResponse = {
     nutriments?: Record<string, unknown> | null
     serving_quantity?: unknown
     serving_quantity_unit?: string | null
+    product_quantity?: unknown
     product_quantity_unit?: string | null
   } | null
 }
@@ -46,6 +48,9 @@ export type OffLookupHit = {
   // "Lavazza — Oro" reads better than just "Oro" or just "Lavazza".
   name: string
   nutrition: Nutrition
+  brand: string | null
+  // What one package holds; `unit` is a unit.abbreviation.
+  packageSize: { amount: number; unit: "g" | "mL" } | null
 }
 
 // The data is crowd-sourced: values can be missing, numeric strings, or
@@ -76,6 +81,17 @@ function toNutrition(product: NonNullable<OffApiResponse["product"]>): Nutrition
     saturatedFatG: toAmount(nutriments["saturated-fat_100g"]),
     sodiumMg: toAmount(nutriments.sodium_100g, 1000), // OFF reports grams
   }
+}
+
+// Crowd-sourced, so the amount may be missing, a numeric string, or nonsense.
+function toPackageSize(
+  product: NonNullable<OffApiResponse["product"]>,
+): OffLookupHit["packageSize"] {
+  const amount = Number(product.product_quantity)
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  if (product.product_quantity_unit === "g") return { amount, unit: "g" }
+  if (product.product_quantity_unit === "ml") return { amount, unit: "mL" }
+  return null
 }
 
 // Returns null on a confirmed miss (status 0 or 404). Throws on network /
@@ -113,7 +129,12 @@ export async function lookupBarcodeOnOFF(code: string): Promise<OffLookupHit | n
         ? `${brand} — ${rawName}`
         : rawName
 
-    return { name, nutrition: toNutrition(body.product) }
+    return {
+      name,
+      nutrition: toNutrition(body.product),
+      brand: brand || null,
+      packageSize: toPackageSize(body.product),
+    }
   } finally {
     clearTimeout(timer)
   }

@@ -20,7 +20,7 @@ function toUnit(row: typeof unit.$inferSelect): Unit {
   }
 }
 
-// Global reference data — the ten units seeded in migration 0005. No
+// Global reference data — the units seeded in migrations 0005 and 0008. No
 // household scoping, no create/update/delete. protectedProcedure gates on a
 // valid session so unauthenticated callers don't scrape the list; it's not
 // sensitive data but there's no reason to expose it publicly either.
