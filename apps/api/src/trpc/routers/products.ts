@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server"
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm"
+import { and, asc, eq, isNull, sql } from "drizzle-orm"
 import { brand } from "../../db/brand"
 import { product } from "../../db/product"
 import { productConversion } from "../../db/product-conversion"
@@ -100,21 +100,33 @@ async function insertLookupHit(tx: Tx, householdId: string, code: string, hit: O
     })
     .returning()
 
+  // The package size becomes a named unit "Package" with one conversion.
   if (row && hit.packageSize) {
-    const units = await tx
-      .select({ id: unit.id, abbreviation: unit.abbreviation })
+    const [toUnit] = await tx
+      .select({ id: unit.id })
       .from(unit)
-      .where(inArray(unit.abbreviation, ["pkg", hit.packageSize.unit]))
-    const fromUnitId = units.find((u) => u.abbreviation === "pkg")?.id
-    const toUnitId = units.find((u) => u.abbreviation === hit.packageSize?.unit)?.id
-    if (fromUnitId && toUnitId) {
-      await tx.insert(productConversion).values({
-        householdId,
-        productId: row.id,
-        fromUnitId,
-        amount: hit.packageSize.amount,
-        toUnitId,
-      })
+      .where(and(eq(unit.abbreviation, hit.packageSize.unit), isNull(unit.productId)))
+    if (toUnit) {
+      const [pkg] = await tx
+        .insert(unit)
+        .values({
+          name: "Package",
+          abbreviation: "Package",
+          category: "product",
+          toBaseFactor: "1",
+          householdId,
+          productId: row.id,
+        })
+        .returning({ id: unit.id })
+      if (pkg) {
+        await tx.insert(productConversion).values({
+          householdId,
+          productId: row.id,
+          fromUnitId: pkg.id,
+          amount: hit.packageSize.amount,
+          toUnitId: toUnit.id,
+        })
+      }
     }
   }
   return row

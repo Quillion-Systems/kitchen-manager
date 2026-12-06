@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm"
+import { asc, isNull } from "drizzle-orm"
 import { unit } from "../../db/unit"
 import type { Unit } from "../../domain"
 import { protectedProcedure, router } from "../init"
@@ -20,8 +20,8 @@ function toUnit(row: typeof unit.$inferSelect): Unit {
   }
 }
 
-// Global reference data — the units seeded in migrations 0005 and 0008. No
-// household scoping, no create/update/delete. protectedProcedure gates on a
+// Standard units only — global reference data seeded by migrations. Named units
+// belong to a household's products (see productUnits) and are left out. protectedProcedure gates on a
 // valid session so unauthenticated callers don't scrape the list; it's not
 // sensitive data but there's no reason to expose it publicly either.
 export const unitsRouter = router({
@@ -29,6 +29,7 @@ export const unitsRouter = router({
     const rows = await ctx.db
       .select()
       .from(unit)
+      .where(isNull(unit.productId))
       .orderBy(asc(unit.category), asc(unit.toBaseFactor))
     return rows.map(toUnit)
   }),

@@ -52,16 +52,18 @@ const product = new Table({
   updated_at: column.text,
 })
 
-// unit is global reference data — the seeded units ship to every client
-// via a non-household-scoped sync stream. No `deleted_at` either; units aren't
-// soft-deletable. `to_base_factor` is text here because SQLite has no numeric
-// type and PowerSync preserves Postgres' numeric precision as a string on the
-// wire; client code `Number()`-coerces when it needs to do math.
+// Standard units (global, seeded) and this household's named units ("bottle"),
+// which have category "product" and a product_id. Named units are the only
+// ones a device writes. `to_base_factor` is text here because SQLite has no
+// numeric type and PowerSync preserves Postgres' numeric precision as a string
+// on the wire; client code `Number()`-coerces when it needs to do math.
 const unit = new Table({
   name: column.text,
   abbreviation: column.text,
   category: column.text,
   to_base_factor: column.text,
+  // Set only for named units.
+  product_id: column.text,
   created_at: column.text,
   updated_at: column.text,
 })
@@ -86,7 +88,7 @@ const inventory = new Table({
   updated_at: column.text,
 })
 
-// "1 from_unit of this product = amount to_unit", e.g. 1 package = 500 g.
+// "1 from_unit of this product = amount to_unit", e.g. 1 bottle = 300 ml.
 const product_conversion = new Table({
   product_id: column.text,
   from_unit_id: column.text,

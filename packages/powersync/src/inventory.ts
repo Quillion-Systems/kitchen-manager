@@ -17,6 +17,7 @@ export type InventoryListRow = {
   created_at: string | null
   product_name: string | null
   unit_abbrev: string | null
+  unit_category: string | null
   location_name: string | null
   shelf_life_days: number | null
   opened_shelf_life_days: number | null
@@ -30,6 +31,7 @@ export const INVENTORY_LIST_QUERY = `
     p.shelf_life_days,
     p.opened_shelf_life_days,
     u.abbreviation AS unit_abbrev,
+    u.category AS unit_category,
     l.name AS location_name
   FROM inventory inv
   LEFT JOIN product p ON inv.product_id = p.id

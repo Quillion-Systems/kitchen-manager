@@ -226,9 +226,27 @@ export function createConnector(
             }
           }
 
-          // `unit` is global reference data, server-managed — no write path.
-          // Any local op on this table (shouldn't happen under normal use) is
-          // silently dropped by falling through here.
+          if (op.table === "unit") {
+            // Only named units are written on a device; standard units are
+            // server-managed reference data.
+            switch (op.op) {
+              case UpdateType.PUT:
+                await trpc.productUnits.create.mutate({
+                  id: op.id,
+                  productId: String(data.product_id ?? ""),
+                  name: String(data.name ?? ""),
+                })
+                break
+              case UpdateType.PATCH:
+                if (data.name !== undefined) {
+                  await trpc.productUnits.rename.mutate({ id: op.id, name: String(data.name) })
+                }
+                break
+              case UpdateType.DELETE:
+                await trpc.productUnits.delete.mutate({ id: op.id })
+                break
+            }
+          }
         }
         await tx.complete()
       } catch (err) {

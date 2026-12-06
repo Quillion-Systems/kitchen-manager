@@ -2,6 +2,10 @@ import {
   formatPrice,
   formatQty,
   freshnessLabel,
+  GRAPH_CONVERSIONS_QUERY,
+  GRAPH_UNITS_QUERY,
+  type GraphConversion,
+  type GraphUnit,
   HOUSEHOLD_QUERY,
   type HouseholdRow,
   INVENTORY_LIST_QUERY,
@@ -10,11 +14,14 @@ import {
   LOCATIONS_QUERY,
   type LocationRow,
   lastDetailsForProduct,
+  makeConverter,
   markOpened,
   openedLabel,
+  roundAmount,
   saveInventory,
   sortInventory,
   toInventoryForm,
+  UNITS_FOR_PRODUCT_QUERY,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { createFileRoute, Link } from "@tanstack/react-router"
@@ -83,9 +90,8 @@ function InventoryList({ userId }: { userId: string }) {
   const { data: products } = usePowerSyncQuery<ProductRow>(
     "SELECT id, name FROM product ORDER BY lower(name)",
   )
-  const { data: units } = usePowerSyncQuery<UnitRow>(
-    "SELECT id, abbreviation, category FROM unit ORDER BY category, abbreviation",
-  )
+  const { data: graphUnits } = usePowerSyncQuery<GraphUnit>(GRAPH_UNITS_QUERY)
+  const { data: graphConversions } = usePowerSyncQuery<GraphConversion>(GRAPH_CONVERSIONS_QUERY)
   const { data: locations } = usePowerSyncQuery<LocationRow>(LOCATIONS_QUERY)
   const { data: households } = usePowerSyncQuery<HouseholdRow>(HOUSEHOLD_QUERY)
   const currency = households[0]?.currency ?? null
@@ -93,7 +99,17 @@ function InventoryList({ userId }: { userId: string }) {
   const rows = sortInventory(unsorted)
 
   const remove = (id: string) => db.execute("DELETE FROM inventory WHERE id = ?", [id])
-  const options = { units, locations, currency }
+  const options = { locations, currency }
+
+  // "2 bottle (600 mL)": a named unit also shows what it holds, when known.
+  const converted = (row: InventoryListRow) => {
+    if (row.unit_category !== "product") return null
+    const found = makeConverter(graphUnits, graphConversions, row.product_id).inStandardUnit(
+      formatQty(row.qty),
+      row.unit_id,
+    )
+    return found ? ` (${roundAmount(found.amount)} ${found.abbreviation})` : null
+  }
 
   return (
     <section className="space-y-6">
@@ -126,6 +142,7 @@ function InventoryList({ userId }: { userId: string }) {
                     <span className="text-neutral-400"> · </span>
                     <span>
                       {formatQty(row.qty)} {row.unit_abbrev ?? ""}
+                      <span className="text-neutral-400">{converted(row)}</span>
                     </span>
                     {row.location_name ? (
                       <span className="ml-2 rounded border border-neutral-700 px-1.5 py-0.5 text-xs text-neutral-400">
@@ -185,14 +202,13 @@ function InventoryList({ userId }: { userId: string }) {
   )
 }
 
-type FieldOptions = { units: UnitRow[]; locations: LocationRow[]; currency: string | null }
+type FieldOptions = { locations: LocationRow[]; currency: string | null }
 
 // Everything but the product picker, shared by the add form and the edit dialog.
 function InventoryFields({
   idPrefix,
   form,
   onChange,
-  units,
   locations,
   currency,
 }: FieldOptions & {
@@ -201,6 +217,16 @@ function InventoryFields({
   onChange: (form: InventoryForm) => void
 }) {
   const set = (patch: Partial<InventoryForm>) => onChange({ ...form, ...patch })
+  // The product's named units, then the standard ones.
+  const { data: units } = usePowerSyncQuery<UnitRow>(UNITS_FOR_PRODUCT_QUERY, [form.productId])
+
+  // After switching product, a named unit of the old one no longer applies.
+  useEffect(() => {
+    if (units.length > 0 && !units.some((u) => u.id === form.unitId)) {
+      const fallback = units.find((u) => u.category !== "product") ?? units[0]
+      if (fallback) onChange({ ...form, unitId: fallback.id })
+    }
+  }, [units, form, onChange])
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -224,7 +250,7 @@ function InventoryFields({
             {units.length === 0 ? <option value="">—</option> : null}
             {units.map((u) => (
               <option key={u.id} value={u.id}>
-                {u.abbreviation} · {u.category}
+                {u.category === "product" ? u.abbreviation : `${u.abbreviation} · ${u.category}`}
               </option>
             ))}
           </select>
@@ -308,16 +334,12 @@ function AddForm({
   const [form, setForm] = useState(() => toInventoryForm())
   const [error, setError] = useState<string | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
-  const { units } = options
 
   // Default to the first available product + unit the first time the picker
   // has data, so a fresh user doesn't see an empty select.
   useEffect(() => {
     if (!form.productId && products[0]) chooseProduct(products[0].id)
   })
-  useEffect(() => {
-    if (!form.unitId && units[0]) setForm((f) => ({ ...f, unitId: units[0]?.id ?? "" }))
-  }, [units, form.unitId])
 
   // Picking a product prefills location and "opened" from the last time it was added.
   function chooseProduct(productId: string) {

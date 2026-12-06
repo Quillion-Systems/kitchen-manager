@@ -36,4 +36,10 @@ export {
   updateProductSchema,
 } from "./product"
 export { newProductConversionSchema, productConversionIdSchema } from "./product-conversion"
-export { type Unit, unitIdSchema, unitSchema } from "./unit"
+export {
+  newProductUnitSchema,
+  renameProductUnitSchema,
+  type Unit,
+  unitIdSchema,
+  unitSchema,
+} from "./unit"

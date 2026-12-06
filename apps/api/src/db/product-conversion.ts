@@ -3,10 +3,14 @@ import { household } from "./household"
 import { product } from "./product"
 import { unit } from "./unit"
 
-// How much of a product one unit holds: "1 package = 500 g", "1 each = 182 g",
-// "1 cup = 120 g". Only for conversions that depend on the product — units in the
-// same category already convert via unit.toBaseFactor. Optional: a product with no
-// rows works, it just can't convert between categories.
+// The product's conversion table: "1 ⟨from⟩ = ⟨amount⟩ ⟨to⟩", e.g. "1 bottle =
+// 300 ml", "1 cup = 185 g", "1 case = 12 bottles". Either side can be a standard
+// unit or one of the product's named units. Only for conversions that depend on
+// the product — standard units in the same category already convert via
+// unit.toBaseFactor. Clients chain rows (bottle → ml → g). Optional: a product
+// with no rows works, it just can't convert between categories.
+//
+// One row per (product, from, to). Deleting a named unit deletes its rows.
 //
 // Rows are never edited, only replaced, and deletes are real deletes: nothing
 // refers back to them, and PowerSync replicates the removal.
@@ -22,11 +26,11 @@ export const productConversion = pgTable(
       .references(() => product.id, { onDelete: "cascade" }),
     fromUnitId: uuid("from_unit_id")
       .notNull()
-      .references(() => unit.id),
+      .references(() => unit.id, { onDelete: "cascade" }),
     amount: doublePrecision("amount").notNull(),
     toUnitId: uuid("to_unit_id")
       .notNull()
-      .references(() => unit.id),
+      .references(() => unit.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
@@ -34,7 +38,11 @@ export const productConversion = pgTable(
       .notNull(),
   },
   (table) => [
-    unique("product_conversion_product_from_unique").on(table.productId, table.fromUnitId),
+    unique("product_conversion_product_from_to_unique").on(
+      table.productId,
+      table.fromUnitId,
+      table.toUnitId,
+    ),
     index("product_conversion_household_id_idx").on(table.householdId),
   ],
 )
