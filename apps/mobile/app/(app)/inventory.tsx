@@ -1,7 +1,25 @@
+import {
+  formatPrice,
+  formatQty,
+  freshnessLabel,
+  HOUSEHOLD_QUERY,
+  type HouseholdRow,
+  INVENTORY_LIST_QUERY,
+  type InventoryForm,
+  type InventoryListRow,
+  LOCATIONS_QUERY,
+  type LocationRow,
+  lastDetailsForProduct,
+  markOpened,
+  openedLabel,
+  saveInventory,
+  sortInventory,
+  toInventoryForm,
+} from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { randomUUID } from "expo-crypto"
 import { Link } from "expo-router"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import {
   KeyboardAvoidingView,
   Modal,
@@ -9,6 +27,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -18,38 +37,8 @@ import { useSession } from "../../lib/auth-client"
 
 type ProductRow = { id: string; name: string }
 type UnitRow = { id: string; abbreviation: string; category: string }
-type InventoryListRow = {
-  id: string
-  product_id: string
-  qty: string
-  unit_id: string
-  expires_at: string | null
-  notes: string | null
-  product_name: string | null
-  unit_abbrev: string | null
-}
-
-// NULLs-last on expires_at: SQLite sorts NULL first on ASC, which is the
-// opposite of what we want ("no expiry" should sink to the bottom). The
-// CASE WHEN trick splits by has-expiry so date-sorted rows come first.
-const LIST_QUERY = `
-  SELECT
-    inv.id,
-    inv.product_id,
-    inv.qty,
-    inv.unit_id,
-    inv.expires_at,
-    inv.notes,
-    p.name AS product_name,
-    u.abbreviation AS unit_abbrev
-  FROM inventory inv
-  LEFT JOIN product p ON inv.product_id = p.id
-  LEFT JOIN unit u ON inv.unit_id = u.id
-  ORDER BY
-    CASE WHEN inv.expires_at IS NULL THEN 1 ELSE 0 END,
-    inv.expires_at ASC,
-    inv.created_at ASC
-`
+type Db = ReturnType<typeof usePowerSync>
+type FieldOptions = { units: UnitRow[]; locations: LocationRow[]; currency: string | null }
 
 export default function Inventory() {
   const db = usePowerSync()
@@ -62,7 +51,12 @@ export default function Inventory() {
   const { data: units } = usePowerSyncQuery<UnitRow>(
     "SELECT id, abbreviation, category FROM unit ORDER BY category, abbreviation",
   )
-  const { data: rows, isLoading } = usePowerSyncQuery<InventoryListRow>(LIST_QUERY)
+  const { data: locations } = usePowerSyncQuery<LocationRow>(LOCATIONS_QUERY)
+  const { data: households } = usePowerSyncQuery<HouseholdRow>(HOUSEHOLD_QUERY)
+  const currency = households[0]?.currency ?? null
+  const { data: unsorted, isLoading } = usePowerSyncQuery<InventoryListRow>(INVENTORY_LIST_QUERY)
+  const rows = sortInventory(unsorted)
+  const options = { units, locations, currency }
 
   const [editing, setEditing] = useState<InventoryListRow | null>(null)
 
@@ -92,7 +86,7 @@ export default function Inventory() {
             first, then log inventory for it here.
           </Text>
         ) : userId ? (
-          <AddForm db={db} userId={userId} products={products} units={units} />
+          <AddForm db={db} userId={userId} products={products} {...options} />
         ) : null}
 
         {isLoading ? (
@@ -101,50 +95,198 @@ export default function Inventory() {
           <Text style={styles.hint}>No inventory yet — add your first above.</Text>
         ) : (
           <View style={styles.list}>
-            {rows.map((row) => (
-              <View key={row.id} style={styles.row}>
-                <View style={styles.rowTop}>
-                  <Text style={styles.rowName} numberOfLines={1}>
-                    {row.product_name ?? "—"}
-                  </Text>
-                  <Text style={styles.rowQty}>
-                    {formatQty(row.qty)} {row.unit_abbrev ?? ""}
-                  </Text>
+            {rows.map((row) => {
+              const opened = openedLabel(row)
+              const meta = [
+                freshnessLabel(row),
+                opened,
+                row.price ? formatPrice(row.price, currency) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+              return (
+                <View key={row.id} style={styles.row}>
+                  <View style={styles.rowTop}>
+                    <Text style={styles.rowName} numberOfLines={1}>
+                      {row.product_name ?? "—"}
+                    </Text>
+                    <Text style={styles.rowQty}>
+                      {formatQty(row.qty)} {row.unit_abbrev ?? ""}
+                    </Text>
+                  </View>
+                  {row.location_name ? (
+                    <Text style={styles.rowLocation}>{row.location_name}</Text>
+                  ) : null}
+                  {meta ? <Text style={styles.rowMeta}>{meta}</Text> : null}
+                  {row.notes ? (
+                    <Text style={styles.rowMeta} numberOfLines={2}>
+                      {row.notes}
+                    </Text>
+                  ) : null}
+                  <View style={styles.rowActions}>
+                    {opened ? null : (
+                      <Pressable
+                        onPress={() => markOpened(db, row.id)}
+                        hitSlop={8}
+                        accessibilityLabel={`Mark ${row.product_name ?? "row"} opened`}
+                      >
+                        <Text style={styles.editButton}>Mark opened</Text>
+                      </Pressable>
+                    )}
+                    <Pressable
+                      onPress={() => setEditing(row)}
+                      hitSlop={8}
+                      accessibilityLabel={`Edit ${row.product_name ?? "row"}`}
+                    >
+                      <Text style={styles.editButton}>Edit</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => remove(row.id)}
+                      hitSlop={8}
+                      accessibilityLabel={`Delete ${row.product_name ?? "row"}`}
+                    >
+                      <Text style={styles.deleteButton}>✕</Text>
+                    </Pressable>
+                  </View>
                 </View>
-                {row.expires_at ? (
-                  <Text style={styles.rowMeta}>expires {dateOnly(row.expires_at)}</Text>
-                ) : null}
-                {row.notes ? (
-                  <Text style={styles.rowMeta} numberOfLines={2}>
-                    {row.notes}
-                  </Text>
-                ) : null}
-                <View style={styles.rowActions}>
-                  <Pressable
-                    onPress={() => setEditing(row)}
-                    hitSlop={8}
-                    accessibilityLabel={`Edit ${row.product_name ?? "row"}`}
-                  >
-                    <Text style={styles.editButton}>Edit</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => remove(row.id)}
-                    hitSlop={8}
-                    accessibilityLabel={`Delete ${row.product_name ?? "row"}`}
-                  >
-                    <Text style={styles.deleteButton}>✕</Text>
-                  </Pressable>
-                </View>
-              </View>
-            ))}
+              )
+            })}
           </View>
         )}
       </ScrollView>
 
       {editing ? (
-        <EditModal db={db} row={editing} units={units} onClose={() => setEditing(null)} />
+        <EditModal db={db} row={editing} {...options} onClose={() => setEditing(null)} />
       ) : null}
     </KeyboardAvoidingView>
+  )
+}
+
+// Everything but the product picker, shared by the add form and the edit modal.
+function InventoryFields({
+  form,
+  onChange,
+  units,
+  locations,
+  currency,
+  testIDPrefix,
+}: FieldOptions & {
+  form: InventoryForm
+  onChange: (form: InventoryForm) => void
+  testIDPrefix?: string
+}) {
+  const set = (patch: Partial<InventoryForm>) => onChange({ ...form, ...patch })
+  const tid = (name: string) => (testIDPrefix ? `${testIDPrefix}-${name}` : undefined)
+  const selectedUnit = units.find((u) => u.id === form.unitId)
+  const unitLabel = selectedUnit ? `${selectedUnit.abbreviation} · ${selectedUnit.category}` : ""
+  const locationOptions = [
+    { id: "", label: "No location" },
+    ...locations.map((l) => ({ id: l.id, label: l.name })),
+  ]
+  const locationLabel = locations.find((l) => l.id === form.locationId)?.name ?? "No location"
+
+  return (
+    <>
+      <View style={styles.formRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.label}>Quantity</Text>
+          <TextInput
+            testID={tid("qty-input")}
+            style={styles.input}
+            value={form.qty}
+            onChangeText={(qty) => set({ qty })}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            placeholderTextColor="#525252"
+          />
+        </View>
+        <PickerField
+          testID={tid("unit-picker")}
+          label="Unit"
+          value={form.unitId}
+          displayValue={unitLabel}
+          options={units.map((u) => ({ id: u.id, label: `${u.abbreviation} · ${u.category}` }))}
+          onChange={(unitId) => set({ unitId })}
+          style={{ flex: 1 }}
+        />
+      </View>
+
+      <View style={styles.formRow}>
+        <PickerField
+          testID={tid("location-picker")}
+          label="Location"
+          value={form.locationId}
+          displayValue={locationLabel}
+          options={locationOptions}
+          onChange={(locationId) => set({ locationId })}
+          style={{ flex: 1 }}
+        />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.label}>Price{currency ? ` (${currency})` : ""}</Text>
+          <TextInput
+            testID={tid("price-input")}
+            style={styles.input}
+            value={form.price}
+            onChangeText={(price) => set({ price })}
+            keyboardType="decimal-pad"
+            placeholder="(optional)"
+            placeholderTextColor="#525252"
+          />
+        </View>
+      </View>
+
+      <View style={styles.formRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.label}>Purchased (YYYY-MM-DD)</Text>
+          <TextInput
+            testID={tid("purchased-input")}
+            style={styles.input}
+            value={form.purchasedAt}
+            onChangeText={(purchasedAt) => set({ purchasedAt })}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.label}>Expires (printed, optional)</Text>
+          <TextInput
+            testID={tid("expires-input")}
+            style={styles.input}
+            value={form.expiresAt}
+            onChangeText={(expiresAt) => set({ expiresAt })}
+            placeholder="YYYY-MM-DD"
+            placeholderTextColor="#525252"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+        </View>
+      </View>
+
+      <View style={styles.toggleRow}>
+        <Text style={styles.toggleText}>Opened (tick for produce)</Text>
+        <Switch
+          testID={tid("opened-switch")}
+          value={form.opened}
+          onValueChange={(opened) => set({ opened })}
+          trackColor={{ true: "#0ea5e9" }}
+          accessibilityLabel="Opened"
+        />
+      </View>
+
+      <View>
+        <Text style={styles.label}>Notes</Text>
+        <TextInput
+          testID={tid("notes-input")}
+          style={[styles.input, styles.multiline]}
+          value={form.notes}
+          onChangeText={(notes) => set({ notes })}
+          placeholder="(optional)"
+          placeholderTextColor="#525252"
+          multiline
+          numberOfLines={2}
+        />
+      </View>
+    </>
   )
 }
 
@@ -152,58 +294,53 @@ function AddForm({
   db,
   userId,
   products,
-  units,
-}: {
-  db: ReturnType<typeof usePowerSync>
-  userId: string
-  products: ProductRow[]
-  units: UnitRow[]
-}) {
-  const [productId, setProductId] = useState("")
-  const [qty, setQty] = useState("")
-  const [unitId, setUnitId] = useState("")
-  const [expiresAt, setExpiresAt] = useState("")
-  const [notes, setNotes] = useState("")
+  ...options
+}: FieldOptions & { db: Db; userId: string; products: ProductRow[] }) {
+  const [form, setForm] = useState(() => toInventoryForm())
+  const [error, setError] = useState<string | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
+  const { units } = options
+
+  // Picking a product prefills location and "opened" from the last time it was added.
+  const chooseProduct = useCallback(
+    (productId: string) => {
+      setForm((f) => ({ ...f, productId }))
+      void lastDetailsForProduct(db, productId).then((last) => {
+        setForm((f) =>
+          f.productId === productId
+            ? { ...f, locationId: last?.locationId ?? "", opened: last?.opened ?? false }
+            : f,
+        )
+      })
+    },
+    [db],
+  )
 
   // Default-select the first product + unit on first load so a fresh user
   // doesn't see an empty picker.
   useEffect(() => {
-    if (!productId && products[0]) setProductId(products[0].id)
-  }, [products, productId])
+    if (!form.productId && products[0]) chooseProduct(products[0].id)
+  }, [products, form.productId, chooseProduct])
   useEffect(() => {
-    if (!unitId && units[0]) setUnitId(units[0].id)
-  }, [units, unitId])
-
-  const canSubmit = Boolean(productId && unitId && qty && Number(qty) > 0)
+    if (!form.unitId && units[0]) setForm((f) => ({ ...f, unitId: units[0]?.id ?? "" }))
+  }, [units, form.unitId])
 
   async function submit() {
-    if (!canSubmit) return
-    const now = new Date().toISOString()
-    await db.execute(
-      `INSERT INTO inventory
-        (id, product_id, qty, unit_id, expires_at, notes, added_by_user_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        randomUUID(),
-        productId,
-        String(Number(qty)),
-        unitId,
-        expiresAt ? dateInputToIso(expiresAt) : null,
-        notes.trim() || null,
-        userId,
-        now,
-        now,
-      ],
-    )
-    setQty("")
-    setExpiresAt("")
-    setNotes("")
+    const problem = await saveInventory(db, form, { isNew: true, id: randomUUID(), userId })
+    setError(problem)
+    if (problem) return
+    // Keep product, unit, location and opened so logging several in a row is fast.
+    setForm((f) => ({
+      ...toInventoryForm(),
+      productId: f.productId,
+      unitId: f.unitId,
+      locationId: f.locationId,
+      opened: f.opened,
+    }))
   }
 
-  const selectedProductName = products.find((p) => p.id === productId)?.name ?? ""
-  const selectedUnit = units.find((u) => u.id === unitId)
-  const unitLabel = selectedUnit ? `${selectedUnit.abbreviation} · ${selectedUnit.category}` : ""
+  const canSubmit = Boolean(form.productId && form.qty)
+  const selectedProductName = products.find((p) => p.id === form.productId)?.name ?? ""
 
   return (
     <View style={styles.form}>
@@ -211,10 +348,10 @@ function AddForm({
         <PickerField
           testID="inventory-product-picker"
           label="Product"
-          value={productId}
+          value={form.productId}
           displayValue={selectedProductName}
           options={products.map((p) => ({ id: p.id, label: p.name }))}
-          onChange={setProductId}
+          onChange={chooseProduct}
           style={{ flex: 1 }}
         />
         <Pressable
@@ -227,57 +364,9 @@ function AddForm({
         </Pressable>
       </View>
 
-      <View style={styles.formRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.label}>Quantity</Text>
-          <TextInput
-            testID="inventory-qty-input"
-            style={styles.input}
-            value={qty}
-            onChangeText={setQty}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            placeholderTextColor="#525252"
-          />
-        </View>
-        <PickerField
-          testID="inventory-unit-picker"
-          label="Unit"
-          value={unitId}
-          displayValue={unitLabel}
-          options={units.map((u) => ({ id: u.id, label: `${u.abbreviation} · ${u.category}` }))}
-          onChange={setUnitId}
-          style={{ flex: 1 }}
-        />
-      </View>
+      <InventoryFields form={form} onChange={setForm} testIDPrefix="inventory" {...options} />
 
-      <View>
-        <Text style={styles.label}>Expires (YYYY-MM-DD)</Text>
-        <TextInput
-          testID="inventory-expires-input"
-          style={styles.input}
-          value={expiresAt}
-          onChangeText={setExpiresAt}
-          placeholder="2026-12-31"
-          placeholderTextColor="#525252"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-      </View>
-
-      <View>
-        <Text style={styles.label}>Notes</Text>
-        <TextInput
-          testID="inventory-notes-input"
-          style={[styles.input, styles.multiline]}
-          value={notes}
-          onChangeText={setNotes}
-          placeholder="(optional)"
-          placeholderTextColor="#525252"
-          multiline
-          numberOfLines={2}
-        />
-      </View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <Pressable
         testID="inventory-add-button"
@@ -291,7 +380,7 @@ function AddForm({
       <BarcodeScanDialog
         visible={scannerOpen}
         onResolve={(product) => {
-          setProductId(product.id)
+          chooseProduct(product.id)
           setScannerOpen(false)
         }}
         onClose={() => setScannerOpen(false)}
@@ -303,100 +392,45 @@ function AddForm({
 function EditModal({
   db,
   row,
-  units,
   onClose,
-}: {
-  db: ReturnType<typeof usePowerSync>
-  row: InventoryListRow
-  units: UnitRow[]
-  onClose: () => void
-}) {
-  const [qty, setQty] = useState(String(formatQty(row.qty)))
-  const [unitId, setUnitId] = useState(row.unit_id)
-  const [expiresAt, setExpiresAt] = useState(row.expires_at ? isoToDateInput(row.expires_at) : "")
-  const [notes, setNotes] = useState(row.notes ?? "")
-
-  const selectedUnit = units.find((u) => u.id === unitId)
-  const unitLabel = selectedUnit ? `${selectedUnit.abbreviation} · ${selectedUnit.category}` : ""
+  ...options
+}: FieldOptions & { db: Db; row: InventoryListRow; onClose: () => void }) {
+  const [form, setForm] = useState(() => toInventoryForm(row))
+  const [error, setError] = useState<string | null>(null)
 
   async function save() {
-    if (!qty || Number(qty) <= 0) return
-    await db.execute(
-      `UPDATE inventory
-         SET qty = ?, unit_id = ?, expires_at = ?, notes = ?, updated_at = ?
-         WHERE id = ?`,
-      [
-        String(Number(qty)),
-        unitId,
-        expiresAt ? dateInputToIso(expiresAt) : null,
-        notes.trim() || null,
-        new Date().toISOString(),
-        row.id,
-      ],
-    )
-    onClose()
+    const problem = await saveInventory(db, form, {
+      isNew: false,
+      id: row.id,
+      previousOpenedAt: row.opened_at,
+    })
+    setError(problem)
+    if (!problem) onClose()
   }
 
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.card} onPress={() => {}}>
-          <Text style={styles.cardTitle}>Edit {row.product_name ?? "row"}</Text>
+          <ScrollView contentContainerStyle={styles.cardBody} keyboardShouldPersistTaps="handled">
+            <Text style={styles.cardTitle}>Edit {row.product_name ?? "row"}</Text>
 
-          <View style={styles.formRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Quantity</Text>
-              <TextInput
-                style={styles.input}
-                value={qty}
-                onChangeText={setQty}
-                keyboardType="decimal-pad"
-                autoFocus
-              />
+            <InventoryFields form={form} onChange={setForm} {...options} />
+
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+
+            <View style={styles.cardActions}>
+              <Pressable style={styles.cancelButton} onPress={onClose}>
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [styles.saveButton, pressed && styles.buttonDim]}
+                onPress={save}
+              >
+                <Text style={styles.saveButtonText}>Save</Text>
+              </Pressable>
             </View>
-            <PickerField
-              label="Unit"
-              value={unitId}
-              displayValue={unitLabel}
-              options={units.map((u) => ({ id: u.id, label: `${u.abbreviation} · ${u.category}` }))}
-              onChange={setUnitId}
-              style={{ flex: 1 }}
-            />
-          </View>
-
-          <View>
-            <Text style={styles.label}>Expires (YYYY-MM-DD)</Text>
-            <TextInput
-              style={styles.input}
-              value={expiresAt}
-              onChangeText={setExpiresAt}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-          </View>
-
-          <View>
-            <Text style={styles.label}>Notes</Text>
-            <TextInput
-              style={[styles.input, styles.multiline]}
-              value={notes}
-              onChangeText={setNotes}
-              multiline
-              numberOfLines={2}
-            />
-          </View>
-
-          <View style={styles.cardActions}>
-            <Pressable style={styles.cancelButton} onPress={onClose}>
-              <Text style={styles.cancelButtonText}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [styles.saveButton, pressed && styles.buttonDim]}
-              onPress={save}
-            >
-              <Text style={styles.saveButtonText}>Save</Text>
-            </Pressable>
-          </View>
+          </ScrollView>
         </Pressable>
       </Pressable>
     </Modal>
@@ -464,25 +498,6 @@ function PickerField({
       </Modal>
     </View>
   )
-}
-
-// SQLite stores qty as text (preserves Postgres numeric precision on the sync
-// wire). Round-trip through Number to drop trailing zeros like "500.0000" → 500.
-function formatQty(raw: string): number {
-  const n = Number(raw)
-  return Number.isFinite(n) ? n : 0
-}
-
-function dateInputToIso(dateInput: string): string {
-  return `${dateInput}T00:00:00.000Z`
-}
-
-function isoToDateInput(iso: string): string {
-  return iso.slice(0, 10)
-}
-
-function dateOnly(iso: string): string {
-  return iso.slice(0, 10)
 }
 
 const styles = StyleSheet.create({
@@ -580,6 +595,10 @@ const styles = StyleSheet.create({
   rowName: { color: "#e5e5e5", flexShrink: 1, fontSize: 15, fontWeight: "500" },
   rowQty: { color: "#a3a3a3", fontSize: 14 },
   rowMeta: { color: "#737373", fontSize: 12 },
+  rowLocation: { color: "#a3a3a3", fontSize: 12 },
+  toggleRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
+  toggleText: { color: "#d4d4d4", fontSize: 14 },
+  error: { color: "#f87171", fontSize: 13 },
   rowActions: { flexDirection: "row", gap: 16, justifyContent: "flex-end", marginTop: 4 },
   editButton: { color: "#a3a3a3", fontSize: 13 },
   deleteButton: { color: "#737373", fontSize: 18 },
@@ -596,10 +615,10 @@ const styles = StyleSheet.create({
     borderColor: "#262626",
     borderRadius: 12,
     borderWidth: 1,
-    gap: 12,
-    padding: 20,
+    maxHeight: "90%",
     width: "100%",
   },
+  cardBody: { gap: 12, padding: 20 },
   cardTitle: { color: "#e5e5e5", fontSize: 16, fontWeight: "600" },
   cardActions: { flexDirection: "row", gap: 10, justifyContent: "flex-end", marginTop: 4 },
   cancelButton: {

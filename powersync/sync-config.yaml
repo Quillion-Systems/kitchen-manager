@@ -33,6 +33,13 @@ streams:
   product_conversion:
     auto_subscribe: true
     query: SELECT * FROM product_conversion WHERE household_id = auth.parameter('household_id')
+  location:
+    auto_subscribe: true
+    query: SELECT * FROM location WHERE household_id = auth.parameter('household_id')
+  # The signed-in user's own household row (for its currency).
+  household:
+    auto_subscribe: true
+    query: SELECT id, name, currency FROM household WHERE id = auth.parameter('household_id')
 
   # Global reference data — the seeded units. No household scoping; every
   # signed-in client gets the same list. No tombstone handling either (units

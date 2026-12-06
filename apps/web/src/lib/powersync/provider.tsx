@@ -1,5 +1,5 @@
 import { useTRPCClient } from "@kitchen-manager/api-client"
-import { createConnector } from "@kitchen-manager/powersync"
+import { createConnector, ensureHouseholdCurrency } from "@kitchen-manager/powersync"
 import { PowerSyncContext } from "@powersync/react"
 import type { AbstractPowerSyncDatabase } from "@powersync/web"
 import { type ReactNode, useEffect, useState } from "react"
@@ -34,6 +34,10 @@ export function PowerSyncProvider({ children }: { children: ReactNode }) {
       })
       await database.connect(connector)
       if (!cancelled) setDb(database)
+      // First run in a household: guess its currency from this device's timezone.
+      void ensureHouseholdCurrency(database).catch((err) =>
+        console.error("Could not set household currency", err),
+      )
     })().catch((err) => console.error("PowerSync init failed", err))
 
     return () => {

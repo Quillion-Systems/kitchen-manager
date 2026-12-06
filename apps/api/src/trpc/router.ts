@@ -1,7 +1,9 @@
 import { router } from "./init"
 import { brandsRouter } from "./routers/brands"
 import { exampleRouter } from "./routers/example"
+import { householdsRouter } from "./routers/households"
 import { inventoryRouter } from "./routers/inventory"
+import { locationsRouter } from "./routers/locations"
 import { notesRouter } from "./routers/notes"
 import { productConversionsRouter } from "./routers/product-conversions"
 import { productsRouter } from "./routers/products"
@@ -10,7 +12,9 @@ import { unitsRouter } from "./routers/units"
 export const appRouter = router({
   brands: brandsRouter,
   example: exampleRouter,
+  households: householdsRouter,
   inventory: inventoryRouter,
+  locations: locationsRouter,
   notes: notesRouter,
   productConversions: productConversionsRouter,
   products: productsRouter,

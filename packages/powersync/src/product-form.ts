@@ -25,9 +25,11 @@ export type ProductRow = {
   name: string
   is_non_food: number | null
   nutrition_basis: NutritionBasis | null
+  shelf_life_days: number | null
+  opened_shelf_life_days: number | null
 } & Record<AmountColumn, number | null>
 
-export const PRODUCTS_QUERY = `SELECT id, name, is_non_food, nutrition_basis, ${AMOUNT_COLUMNS.join(", ")} FROM product ORDER BY lower(name)`
+export const PRODUCTS_QUERY = `SELECT id, name, is_non_food, nutrition_basis, shelf_life_days, opened_shelf_life_days, ${AMOUNT_COLUMNS.join(", ")} FROM product ORDER BY lower(name)`
 
 export type ProductForm = {
   name: string
@@ -36,6 +38,9 @@ export type ProductForm = {
   basis: NutritionBasis | null
   // Raw text as typed; blank means unknown.
   amounts: Record<AmountColumn, string>
+  // Default shelf life in days, as typed; blank means not set.
+  shelfLifeDays: string
+  openedShelfLifeDays: string
 }
 
 export function toProductForm(row?: ProductRow): ProductForm {
@@ -48,6 +53,8 @@ export function toProductForm(row?: ProductRow): ProductForm {
     isNonFood: Boolean(row?.is_non_food),
     basis: row?.nutrition_basis ?? (hasAmounts ? null : "g"),
     amounts,
+    shelfLifeDays: row?.shelf_life_days?.toString() ?? "",
+    openedShelfLifeDays: row?.opened_shelf_life_days?.toString() ?? "",
   }
 }
 
@@ -57,9 +64,26 @@ const AMOUNT_PATTERN = /^(\d+([.,]\d{0,2})?|[.,]\d{1,2})$/
 
 type DetailValues = Record<string, string | number | null>
 
+const DAYS_PATTERN = /^\d{1,5}$/
+
+function shelfLife(text: string, label: string): number | null {
+  const trimmed = text.trim()
+  if (!trimmed) return null
+  const days = Number(trimmed)
+  if (!DAYS_PATTERN.test(trimmed) || days < 1 || days > 36_500) {
+    throw new FormError(`${label} must be a whole number of days.`)
+  }
+  return days
+}
+
 // Throws FormError with a user-facing message when an amount isn't valid.
 function toDetailValues(form: ProductForm): DetailValues {
-  const values: DetailValues = { is_non_food: form.isNonFood ? 1 : 0, nutrition_basis: null }
+  const values: DetailValues = {
+    is_non_food: form.isNonFood ? 1 : 0,
+    nutrition_basis: null,
+    shelf_life_days: shelfLife(form.shelfLifeDays, "Lasts"),
+    opened_shelf_life_days: shelfLife(form.openedShelfLifeDays, "Lasts once opened"),
+  }
   for (const column of AMOUNT_COLUMNS) {
     values[column] = null
     const text = form.amounts[column].trim()

@@ -11,6 +11,9 @@ import { user } from "./schema"
 export const household = pgTable("household", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
+  // ISO 4217 code (e.g. "CAD") for inventory prices. Null until a device sets
+  // it — the first one to sync guesses from its timezone; changeable in Settings.
+  currency: text("currency"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()

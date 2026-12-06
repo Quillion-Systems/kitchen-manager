@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { type FormEvent, useState } from "react"
+import { HouseholdSettings } from "#/components/household-settings"
 import { changePassword, deleteUser, useSession } from "#/lib/auth-client"
 import { AuthShell, PasswordField } from "./sign-up"
 
@@ -55,6 +56,8 @@ function Settings() {
             <span className="text-neutral-100">{session.user.email}</span>
           </Row>
         </Section>
+
+        <HouseholdSettings />
 
         <ChangePasswordSection />
 

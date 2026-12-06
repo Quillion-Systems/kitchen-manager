@@ -2,6 +2,7 @@ import {
   boolean,
   doublePrecision,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -53,6 +54,11 @@ export const product = pgTable(
     fatG: doublePrecision("fat_g"),
     saturatedFatG: doublePrecision("saturated_fat_g"),
     sodiumMg: doublePrecision("sodium_mg"),
+    // Default shelf life, both optional. An inventory item expires on the
+    // earlier of purchase + shelfLifeDays and opened + openedShelfLifeDays,
+    // unless it has its own printed expiry date.
+    shelfLifeDays: integer("shelf_life_days"),
+    openedShelfLifeDays: integer("opened_shelf_life_days"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()

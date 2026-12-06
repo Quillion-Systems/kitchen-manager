@@ -22,8 +22,15 @@ export const inventorySchema = z.object({
   // precise string; coerce handles both and yields a JS number.
   qty: z.coerce.number().positive(),
   unitId: z.string().uuid(),
+  // Optional storage location. Null means no location.
+  locationId: z.string().uuid().nullable(),
+  // The printed expiry date; overrides the product's shelf-life defaults.
   expiresAt: z.string().datetime().nullable(),
-  purchasedAt: z.string().datetime().nullable(),
+  // The single "when did we get this" date. Always set (defaults to now).
+  purchasedAt: z.string().datetime(),
+  openedAt: z.string().datetime().nullable(),
+  // What was paid for the batch, in the household's currency.
+  price: z.coerce.number().nonnegative().max(9_999_999_999).nullable(),
   notes: z.string().max(2000).nullable(),
   addedByUserId: z.string().nullable(),
   createdAt: z.string().datetime(),
@@ -35,10 +42,10 @@ export type Inventory = z.infer<typeof inventorySchema>
 
 // What a client supplies to create an inventory row. `id` is optional:
 // PowerSync clients mint the uuid locally so an offline-created row has a
-// stable identity before it ever reaches the server. `expiresAt`,
-// `purchasedAt`, and `notes` are optional AND nullable — the client can
-// either omit them or send null; both are treated as "no value". Attribution
-// (`addedByUserId`) and `householdId` are server-set.
+// stable identity before it ever reaches the server. The nullable details are
+// optional too — omitted or null both mean "no value". `purchasedAt` defaults
+// to now when omitted. Attribution (`addedByUserId`) and `householdId` are
+// server-set.
 export const newInventorySchema = inventorySchema
   .pick({
     productId: true,
@@ -47,8 +54,11 @@ export const newInventorySchema = inventorySchema
   })
   .extend({
     id: inventorySchema.shape.id.optional(),
+    locationId: inventorySchema.shape.locationId.optional(),
     expiresAt: inventorySchema.shape.expiresAt.optional(),
     purchasedAt: inventorySchema.shape.purchasedAt.optional(),
+    openedAt: inventorySchema.shape.openedAt.optional(),
+    price: inventorySchema.shape.price.optional(),
     notes: inventorySchema.shape.notes.optional(),
   })
 
@@ -62,8 +72,11 @@ export const updateInventorySchema = z.object({
   id: z.string().uuid(),
   qty: z.coerce.number().positive().optional(),
   unitId: z.string().uuid().optional(),
+  locationId: inventorySchema.shape.locationId.optional(),
   expiresAt: z.string().datetime().nullable().optional(),
-  purchasedAt: z.string().datetime().nullable().optional(),
+  purchasedAt: inventorySchema.shape.purchasedAt.optional(),
+  openedAt: inventorySchema.shape.openedAt.optional(),
+  price: inventorySchema.shape.price.optional(),
   notes: z.string().max(2000).nullable().optional(),
 })
 

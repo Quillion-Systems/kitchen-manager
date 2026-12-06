@@ -45,6 +45,9 @@ const product = new Table({
   fat_g: column.real,
   saturated_fat_g: column.real,
   sodium_mg: column.real,
+  // Default shelf life in days, from purchase and once opened.
+  shelf_life_days: column.integer,
+  opened_shelf_life_days: column.integer,
   created_at: column.text,
   updated_at: column.text,
 })
@@ -71,8 +74,12 @@ const inventory = new Table({
   product_id: column.text,
   qty: column.text,
   unit_id: column.text,
+  location_id: column.text,
   expires_at: column.text,
   purchased_at: column.text,
+  opened_at: column.text,
+  // Text, like qty: Postgres numeric precision is preserved as a string.
+  price: column.text,
   notes: column.text,
   added_by_user_id: column.text,
   created_at: column.text,
@@ -89,7 +96,22 @@ const product_conversion = new Table({
   updated_at: column.text,
 })
 
+// Where a household keeps things (Fridge, Freezer, Pantry, …).
+const location = new Table({
+  name: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+})
+
+// The signed-in user's household — a single row. Holds the currency prices use.
+const household = new Table({
+  name: column.text,
+  currency: column.text,
+})
+
 export const AppSchema = new Schema({
+  household,
+  location,
   notes,
   brand,
   product,

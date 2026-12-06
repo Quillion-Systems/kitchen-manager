@@ -1,12 +1,14 @@
 import { TRPCError } from "@trpc/server"
 import { and, asc, eq, isNull } from "drizzle-orm"
 import { inventory } from "../../db/inventory"
+import { location } from "../../db/location"
 import {
   type Inventory,
   inventoryIdSchema,
   newInventorySchema,
   updateInventorySchema,
 } from "../../domain"
+import type { Context } from "../context"
 import { householdProcedure, router } from "../init"
 
 // Map a DB row to the wire/domain Inventory: drop the DB-only `householdId`,
@@ -19,14 +21,39 @@ function toInventory(row: typeof inventory.$inferSelect): Inventory {
     productId: row.productId,
     qty: Number(row.qty),
     unitId: row.unitId,
+    locationId: row.locationId,
     expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
-    purchasedAt: row.purchasedAt ? row.purchasedAt.toISOString() : null,
+    purchasedAt: row.purchasedAt.toISOString(),
+    openedAt: row.openedAt ? row.openedAt.toISOString() : null,
+    price: row.price === null ? null : Number(row.price),
     notes: row.notes,
     addedByUserId: row.addedByUserId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
   }
+}
+
+const toDate = (iso: string | null | undefined) =>
+  iso === undefined ? undefined : iso === null ? null : new Date(iso)
+const toPrice = (price: number | null | undefined) =>
+  price === undefined ? undefined : price === null ? null : price.toFixed(2)
+
+// A location id from the client must name one of this household's locations.
+// An unknown one becomes null (no location) rather than an error: another
+// device may have deleted the location while this one was offline, and
+// rejecting the upload would drop the whole item.
+async function ownLocation(
+  db: Context["db"],
+  householdId: string,
+  locationId: string | null | undefined,
+) {
+  if (!locationId) return locationId
+  const [owned] = await db
+    .select({ id: location.id })
+    .from(location)
+    .where(and(eq(location.id, locationId), eq(location.householdId, householdId)))
+  return owned ? locationId : null
 }
 
 // Every query is scoped to ctx.householdId, so ownership is enforced in the
@@ -51,31 +78,28 @@ export const inventoryRouter = router({
   // is set once from the acting user on insert; retries don't re-stamp it so
   // attribution stays stable.
   create: householdProcedure.input(newInventorySchema).mutation(async ({ ctx, input }) => {
-    const values = {
-      householdId: ctx.householdId,
+    const locationId = await ownLocation(ctx.db, ctx.householdId, input.locationId)
+    const set = {
       productId: input.productId,
       // numeric columns in Drizzle round-trip as strings to preserve precision
       qty: String(input.qty),
       unitId: input.unitId,
-      expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
-      purchasedAt: input.purchasedAt ? new Date(input.purchasedAt) : null,
+      locationId: locationId ?? null,
+      expiresAt: toDate(input.expiresAt) ?? null,
+      // Omitted means "now", via the column default.
+      purchasedAt: toDate(input.purchasedAt) ?? undefined,
+      openedAt: toDate(input.openedAt) ?? null,
+      price: toPrice(input.price) ?? null,
       notes: input.notes ?? null,
-      addedByUserId: ctx.userId,
     }
+    const values = { householdId: ctx.householdId, addedByUserId: ctx.userId, ...set }
     const [row] = input.id
       ? await ctx.db
           .insert(inventory)
           .values({ id: input.id, ...values })
           .onConflictDoUpdate({
             target: inventory.id,
-            set: {
-              productId: input.productId,
-              qty: String(input.qty),
-              unitId: input.unitId,
-              expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
-              purchasedAt: input.purchasedAt ? new Date(input.purchasedAt) : null,
-              notes: input.notes ?? null,
-            },
+            set,
             setWhere: eq(inventory.householdId, ctx.householdId),
           })
           .returning()
@@ -89,17 +113,19 @@ export const inventoryRouter = router({
   // immutable at the API — swap by delete + recreate. Nullable fields can be
   // set to null to clear them.
   update: householdProcedure.input(updateInventorySchema).mutation(async ({ ctx, input }) => {
-    const { id, qty, unitId, expiresAt, purchasedAt, notes } = input
-    const values: Partial<typeof inventory.$inferInsert> = {}
-    if (qty !== undefined) values.qty = String(qty)
-    if (unitId !== undefined) values.unitId = unitId
-    if (expiresAt !== undefined) {
-      values.expiresAt = expiresAt ? new Date(expiresAt) : null
+    const { id, qty, unitId, expiresAt, purchasedAt, openedAt, price, notes } = input
+    const locationId = await ownLocation(ctx.db, ctx.householdId, input.locationId)
+    // Undefined fields are skipped by Drizzle, so they stay unchanged.
+    const values: Partial<typeof inventory.$inferInsert> = {
+      qty: qty === undefined ? undefined : String(qty),
+      unitId,
+      locationId,
+      expiresAt: toDate(expiresAt),
+      purchasedAt: purchasedAt === undefined ? undefined : new Date(purchasedAt),
+      openedAt: toDate(openedAt),
+      price: toPrice(price),
+      notes,
     }
-    if (purchasedAt !== undefined) {
-      values.purchasedAt = purchasedAt ? new Date(purchasedAt) : null
-    }
-    if (notes !== undefined) values.notes = notes
 
     const [row] = await ctx.db
       .update(inventory)
