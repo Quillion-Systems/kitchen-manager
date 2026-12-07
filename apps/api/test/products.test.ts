@@ -118,6 +118,42 @@ describe("products router", () => {
     })
   })
 
+  it("nutrition can be per 1 of the product's unit, which then can't be deleted", async () => {
+    const caller = createCaller({ db, userId })
+    const { id } = await caller.products.create({ name: "Eggs per unit" })
+    const unitId = randomUUID()
+    await caller.productUnits.create({ id: unitId, productId: id, name: "Large egg" })
+    const updated = await caller.products.update({
+      id,
+      nutritionBasis: "unit",
+      nutritionUnitId: unitId,
+      servingSize: 2,
+      caloriesKcal: 72,
+    })
+    expect(updated).toMatchObject({ nutritionBasis: "unit", nutritionUnitId: unitId })
+    await expect(caller.productUnits.delete({ id: unitId })).rejects.toMatchObject({
+      code: "CONFLICT",
+    })
+
+    // A unit without basis "unit", or basis "unit" without a unit, is refused.
+    await expect(
+      caller.products.update({ id, nutritionBasis: "g", nutritionUnitId: unitId }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" })
+    await expect(caller.products.update({ id, nutritionUnitId: null })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    })
+
+    // Another product's unit is refused.
+    const other = await caller.products.create({ name: "Other per unit" })
+    await expect(
+      caller.products.update({ id: other.id, nutritionBasis: "unit", nutritionUnitId: unitId }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" })
+
+    // Back to per 100 g frees the unit.
+    await caller.products.update({ id, nutritionBasis: "g", nutritionUnitId: null })
+    await caller.productUnits.delete({ id: unitId })
+  })
+
   it("reports duplicate names and barcodes as CONFLICT", async () => {
     const caller = createCaller({ db, userId })
     await caller.products.create({ name: "Conflict A", barcode: "11111111" })

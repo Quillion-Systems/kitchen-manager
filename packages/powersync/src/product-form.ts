@@ -3,7 +3,8 @@ import type { AbstractPowerSyncDatabase } from "@powersync/common"
 // Form state, validation, and local writes for products, shared by the web and
 // mobile product screens so the two can't drift. Only the rendering differs.
 
-// Nutrition amounts in display order. All are per 100 g or 100 ml of product.
+// Nutrition amounts in display order. All are per 100 g or 100 ml of product,
+// or per 1 of the product's nutrition unit.
 export const NUTRITION_FIELDS = [
   { column: "calories_kcal", label: "Calories", unit: "kcal" },
   { column: "protein_g", label: "Protein", unit: "g" },
@@ -16,7 +17,20 @@ export const NUTRITION_FIELDS = [
 ] as const
 
 export type AmountColumn = (typeof NUTRITION_FIELDS)[number]["column"] | "serving_size"
-export type NutritionBasis = "g" | "ml"
+export type NutritionBasis = "g" | "ml" | "unit"
+
+// The units nutrition facts can be "per 1" of: any unit in one of the
+// product's conversions (so the app knows how it relates to the rest), except
+// metric mass and volume, which have "per 100 g" and "per 100 ml". Plus the
+// product's current nutrition unit, so it stays listed if its conversion goes.
+export type NutritionUnit = { id: string; name: string }
+export const NUTRITION_UNITS_QUERY = `
+  SELECT u.id, u.name FROM unit u
+  WHERE u.abbreviation NOT IN ('g', 'kg', 'mL', 'L') AND (
+    u.id IN (SELECT from_unit_id FROM product_conversion WHERE product_id = ?1
+             UNION SELECT to_unit_id FROM product_conversion WHERE product_id = ?1)
+    OR u.id = (SELECT nutrition_unit_id FROM product WHERE id = ?1))
+  ORDER BY lower(u.name)`
 
 const AMOUNT_COLUMNS: AmountColumn[] = ["serving_size", ...NUTRITION_FIELDS.map((f) => f.column)]
 
@@ -25,17 +39,20 @@ export type ProductRow = {
   name: string
   is_non_food: number | null
   nutrition_basis: NutritionBasis | null
+  nutrition_unit_id: string | null
   shelf_life_days: number | null
   opened_shelf_life_days: number | null
 } & Record<AmountColumn, number | null>
 
-export const PRODUCTS_QUERY = `SELECT id, name, is_non_food, nutrition_basis, shelf_life_days, opened_shelf_life_days, ${AMOUNT_COLUMNS.join(", ")} FROM product ORDER BY lower(name)`
+export const PRODUCTS_QUERY = `SELECT id, name, is_non_food, nutrition_basis, nutrition_unit_id, shelf_life_days, opened_shelf_life_days, ${AMOUNT_COLUMNS.join(", ")} FROM product ORDER BY lower(name)`
 
 export type ProductForm = {
   name: string
   isNonFood: boolean
   // Null only for an existing product whose amounts have no known basis.
   basis: NutritionBasis | null
+  // The unit when basis is "unit".
+  basisUnitId: string | null
   // Raw text as typed; blank means unknown.
   amounts: Record<AmountColumn, string>
   // Default shelf life in days, as typed; blank means not set.
@@ -52,6 +69,7 @@ export function toProductForm(row?: ProductRow): ProductForm {
     name: row?.name ?? "",
     isNonFood: Boolean(row?.is_non_food),
     basis: row?.nutrition_basis ?? (hasAmounts ? null : "g"),
+    basisUnitId: row?.nutrition_unit_id ?? null,
     amounts,
     shelfLifeDays: row?.shelf_life_days?.toString() ?? "",
     openedShelfLifeDays: row?.opened_shelf_life_days?.toString() ?? "",
@@ -81,6 +99,7 @@ function toDetailValues(form: ProductForm): DetailValues {
   const values: DetailValues = {
     is_non_food: form.isNonFood ? 1 : 0,
     nutrition_basis: null,
+    nutrition_unit_id: null,
     shelf_life_days: shelfLife(form.shelfLifeDays, "Lasts"),
     opened_shelf_life_days: shelfLife(form.openedShelfLifeDays, "Lasts once opened"),
   }
@@ -99,6 +118,10 @@ function toDetailValues(form: ProductForm): DetailValues {
     }
     values[column] = amount
     values.nutrition_basis = form.basis
+    values.nutrition_unit_id = form.basis === "unit" ? form.basisUnitId : null
+  }
+  if (values.nutrition_basis === "unit" && !values.nutrition_unit_id) {
+    throw new FormError("Choose what the nutrition amounts are per.")
   }
   return values
 }

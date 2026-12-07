@@ -37,7 +37,8 @@ function productFields(data: Record<string, unknown>) {
   return {
     barcode: data.barcode as string | null | undefined,
     isNonFood: data.is_non_food === undefined ? undefined : Boolean(data.is_non_food),
-    nutritionBasis: data.nutrition_basis as "g" | "ml" | null | undefined,
+    nutritionBasis: data.nutrition_basis as "g" | "ml" | "unit" | null | undefined,
+    nutritionUnitId: data.nutrition_unit_id as string | null | undefined,
     servingSize: amount(data.serving_size),
     caloriesKcal: amount(data.calories_kcal),
     proteinG: amount(data.protein_g),

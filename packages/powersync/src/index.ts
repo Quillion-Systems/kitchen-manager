@@ -49,7 +49,9 @@ export {
 } from "./inventory"
 export {
   NUTRITION_FIELDS,
+  NUTRITION_UNITS_QUERY,
   type NutritionBasis,
+  type NutritionUnit,
   PRODUCTS_QUERY,
   type ProductForm,
   type ProductRow,

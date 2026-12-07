@@ -34,8 +34,10 @@ const product = new Table({
   source: column.text,
   // 0/1. Null (not yet synced, or created locally without it) means false.
   is_non_food: column.integer,
-  // Nutrition facts per 100 g or 100 ml; nutrition_basis is "g" or "ml".
+  // Nutrition facts per 100 g or 100 ml, or per 1 nutrition_unit_id;
+  // nutrition_basis is "g", "ml" or "unit".
   nutrition_basis: column.text,
+  nutrition_unit_id: column.text,
   serving_size: column.real,
   calories_kcal: column.real,
   protein_g: column.real,

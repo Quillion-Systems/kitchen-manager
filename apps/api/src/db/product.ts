@@ -42,9 +42,12 @@ export const product = pgTable(
     // Cleaning supplies, paper towels, etc.
     isNonFood: boolean("is_non_food").notNull().default(false),
     // Nutrition facts, all optional. Amounts are per 100 g or per 100 ml of
-    // product — `nutritionBasis` ("g" | "ml") says which, and is also the unit
-    // of `servingSize`. Per-serving amount = value * servingSize / 100.
+    // product, or per 1 of `nutritionUnitId` ("per 1 egg") — `nutritionBasis`
+    // ("g" | "ml" | "unit") says which, and is also the unit of `servingSize`.
+    // Per-serving amount = value * servingSize / 100 (or / 1 for "unit").
+    // The FK to unit is in the migration (unit.ts imports this file).
     nutritionBasis: text("nutrition_basis"),
+    nutritionUnitId: uuid("nutrition_unit_id"),
     servingSize: doublePrecision("serving_size"),
     caloriesKcal: doublePrecision("calories_kcal"),
     proteinG: doublePrecision("protein_g"),

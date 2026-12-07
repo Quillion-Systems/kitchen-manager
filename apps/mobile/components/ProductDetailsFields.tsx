@@ -1,21 +1,42 @@
-import { NUTRITION_FIELDS, type ProductForm } from "@kitchen-manager/powersync"
+import {
+  NUTRITION_FIELDS,
+  NUTRITION_UNITS_QUERY,
+  type NutritionUnit,
+  type ProductForm,
+} from "@kitchen-manager/powersync"
+import { useQuery } from "@powersync/react"
 import { useState } from "react"
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native"
 
 const BASES = ["g", "ml"] as const
 
 // The non-food toggle, default shelf life, and nutrition facts, shared by the add form and the edit
-// modal. Nutrition is hidden for non-food items.
+// modal. Nutrition is hidden for non-food items. With `productId` (editing),
+// amounts can also be per 1 of a unit the product has a conversion for.
 export function ProductDetailsFields({
   form,
   onChange,
+  productId,
   nutritionOpen = false,
 }: {
   form: ProductForm
   onChange: (form: ProductForm) => void
+  productId?: string
   nutritionOpen?: boolean
 }) {
   const [open, setOpen] = useState(nutritionOpen)
+  const { data: units } = useQuery<NutritionUnit>(NUTRITION_UNITS_QUERY, [productId ?? ""])
+  const bases = [
+    ...BASES.map((basis) => ({ key: basis, label: `100 ${basis}`, basis, unitId: null })),
+    ...units.map((u) => ({
+      key: u.id,
+      label: `1 ${u.name}`,
+      basis: "unit" as const,
+      unitId: u.id as string | null,
+    })),
+  ]
+  const servingUnit =
+    form.basis === "unit" ? units.find((u) => u.id === form.basisUnitId)?.name : form.basis
 
   const amountField = (column: keyof ProductForm["amounts"], label: string) => (
     <View key={column} style={styles.field}>
@@ -86,20 +107,24 @@ export function ProductDetailsFields({
               <View style={styles.field}>
                 <Text style={styles.label}>Amounts are per</Text>
                 <View style={styles.bases}>
-                  {BASES.map((basis) => (
-                    <Pressable
-                      key={basis}
-                      onPress={() => onChange({ ...form, basis })}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: form.basis === basis }}
-                      style={[styles.basis, form.basis === basis && styles.basisSelected]}
-                    >
-                      <Text style={styles.text}>100 {basis}</Text>
-                    </Pressable>
-                  ))}
+                  {bases.map(({ key, label, basis, unitId }) => {
+                    const checked =
+                      form.basis === basis && (unitId === null || form.basisUnitId === unitId)
+                    return (
+                      <Pressable
+                        key={key}
+                        onPress={() => onChange({ ...form, basis, basisUnitId: unitId })}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked }}
+                        style={[styles.basis, checked && styles.basisSelected]}
+                      >
+                        <Text style={styles.text}>{label}</Text>
+                      </Pressable>
+                    )
+                  })}
                 </View>
               </View>
-              {amountField("serving_size", `Serving size${form.basis ? ` (${form.basis})` : ""}`)}
+              {amountField("serving_size", `Serving size${servingUnit ? ` (${servingUnit})` : ""}`)}
               {NUTRITION_FIELDS.map(({ column, label, unit }) =>
                 amountField(column, `${label} (${unit})`),
               )}
@@ -128,13 +153,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  bases: { flexDirection: "row", gap: 6 },
+  bases: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   basis: {
     alignItems: "center",
     borderColor: "#404040",
     borderRadius: 8,
     borderWidth: 1,
-    flex: 1,
+    flexGrow: 1,
+    paddingHorizontal: 10,
     paddingVertical: 10,
   },
   basisSelected: { borderColor: "#0ea5e9" },

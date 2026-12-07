@@ -30,6 +30,7 @@ function toProduct(row: typeof product.$inferSelect): Product {
     source: row.source as ProductSource,
     isNonFood: row.isNonFood,
     nutritionBasis: row.nutritionBasis as Nutrition["nutritionBasis"],
+    nutritionUnitId: row.nutritionUnitId,
     servingSize: row.servingSize,
     caloriesKcal: row.caloriesKcal,
     proteinG: row.proteinG,
@@ -53,10 +54,22 @@ const PG_UNIQUE_VIOLATION = "23505"
 
 // Drizzle wraps driver errors in DrizzleQueryError, so the Postgres code lives
 // on `cause`.
-function isUniqueViolation(err: unknown): boolean {
+function pgCode(err: unknown) {
   const { code, cause } = (err ?? {}) as { code?: string; cause?: { code?: string } }
-  return (cause?.code ?? code) === PG_UNIQUE_VIOLATION
+  return cause?.code ?? code
 }
+function isUniqueViolation(err: unknown): boolean {
+  return pgCode(err) === PG_UNIQUE_VIOLATION
+}
+
+// A check constraint failed: nutrition basis "unit" without a unit, or a unit
+// with another basis.
+const PG_CHECK_VIOLATION = "23514"
+const badNutrition = () =>
+  new TRPCError({
+    code: "BAD_REQUEST",
+    message: 'Nutrition per unit needs basis "unit" and a unit, together',
+  })
 
 // Blank barcodes become null; undefined stays undefined ("not provided").
 function normalizeBarcode(barcode: string | null | undefined) {
@@ -70,6 +83,26 @@ function conflictError(name: string | undefined) {
       ? `A product named "${name}" or with the same barcode already exists in this household`
       : "A product with the same barcode already exists in this household",
   })
+}
+
+// "Per 1 [unit]" nutrition must name a standard unit or one of this product's
+// own named units. The DB's product_nutrition_unit_check keeps basis "unit" and
+// the unit together (a partial update may send only one of them).
+async function checkNutritionUnit(
+  ctx: Context & { householdId: string },
+  productId: string | undefined,
+  unitId: string | null | undefined,
+) {
+  if (!unitId) return
+  const [found] = await ctx.db
+    .select({ productId: unit.productId, householdId: unit.householdId })
+    .from(unit)
+    .where(eq(unit.id, unitId))
+  const ok =
+    found &&
+    (found.productId === null ||
+      (found.productId === productId && found.householdId === ctx.householdId))
+  if (!ok) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown nutrition unit" })
 }
 
 type Tx = Parameters<Parameters<Context["db"]["transaction"]>[0]>[0]
@@ -157,6 +190,7 @@ export const productsRouter = router({
     const { id, ...fields } = input
     const name = input.name.trim()
     if (!name) throw new TRPCError({ code: "BAD_REQUEST", message: "Name is required" })
+    await checkNutritionUnit(ctx, id, input.nutritionUnitId)
     const set = { ...fields, name, barcode: normalizeBarcode(input.barcode) }
     const values = { householdId: ctx.householdId, ...set }
     try {
@@ -175,6 +209,7 @@ export const productsRouter = router({
       return toProduct(row)
     } catch (err) {
       if (isUniqueViolation(err)) throw conflictError(name)
+      if (pgCode(err) === PG_CHECK_VIOLATION) throw badNutrition()
       throw err
     }
   }),
@@ -263,6 +298,7 @@ export const productsRouter = router({
     const { id, ...fields } = input
     const name = input.name?.trim()
     if (name === "") throw new TRPCError({ code: "BAD_REQUEST", message: "Name is required" })
+    await checkNutritionUnit(ctx, id, input.nutritionUnitId)
     if (input.brandId) {
       const [owned] = await ctx.db
         .select({ id: brand.id })
@@ -287,6 +323,7 @@ export const productsRouter = router({
       return toProduct(row)
     } catch (err) {
       if (isUniqueViolation(err)) throw conflictError(name)
+      if (pgCode(err) === PG_CHECK_VIOLATION) throw badNutrition()
       throw err
     }
   }),

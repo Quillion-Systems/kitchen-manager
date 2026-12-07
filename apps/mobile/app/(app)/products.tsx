@@ -189,7 +189,7 @@ function EditModal({ row, onClose }: { row: ProductRow; onClose: () => void }) {
               returnKeyType="done"
               onSubmitEditing={save}
             />
-            <ProductDetailsFields form={form} onChange={setForm} nutritionOpen />
+            <ProductDetailsFields form={form} onChange={setForm} productId={row.id} nutritionOpen />
           </ScrollView>
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.cardActions}>
