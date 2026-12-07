@@ -34,6 +34,19 @@ export const CONVERSIONS_QUERY = `
   WHERE c.product_id = ?
   ORDER BY lower(f.abbreviation), lower(t.abbreviation)`
 
+// The units that can go on the other side of a conversion from `otherId`:
+// everything but itself, and not a standard unit in the same category (those
+// already convert). With nothing picked yet, every unit.
+export function conversionPartners(units: UnitOption[], otherId: string | null): UnitOption[] {
+  const other = units.find((u) => u.id === otherId)
+  if (!other) return units
+  return units.filter(
+    (u) =>
+      u.id !== other.id &&
+      (u.category === "product" || other.category === "product" || u.category !== other.category),
+  )
+}
+
 // Link the product to the brand with this name, creating it if needed. A blank
 // name clears the brand.
 export async function saveBrand(

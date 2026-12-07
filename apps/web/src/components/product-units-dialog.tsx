@@ -3,6 +3,7 @@ import {
   BRANDS_QUERY,
   CONVERSIONS_QUERY,
   type ConversionRow,
+  conversionPartners,
   deleteConversion,
   deleteNamedUnit,
   NAMED_UNITS_QUERY,
@@ -48,15 +49,11 @@ export function ProductUnitsDialog({
 
   const savedBrand = current[0]?.name ?? ""
   const units = [...namedUnits, ...standardUnits]
-  const from = units.find((u) => u.id === fromId)
-  // Standard units in one category already convert, so they aren't offered
-  // against each other.
-  const targets = units.filter(
-    (u) =>
-      u.id !== fromId &&
-      (u.category === "product" || from?.category === "product" || u.category !== from?.category),
-  )
-  const canAdd = Boolean(from && toId && Number(amount) > 0)
+  // Either side can be picked first; each list leaves out what can't pair with
+  // the other side.
+  const sources = conversionPartners(units, toId || null)
+  const targets = conversionPartners(units, fromId || null)
+  const canAdd = Boolean(fromId && toId && Number(amount) > 0)
 
   async function submitBrand(event: FormEvent) {
     event.preventDefault()
@@ -231,14 +228,11 @@ export function ProductUnitsDialog({
             <select
               aria-label="Unit"
               value={fromId}
-              onChange={(e) => {
-                setFromId(e.target.value)
-                setToId("")
-              }}
+              onChange={(e) => setFromId(e.target.value)}
               className={inputClass}
             >
               <option value="">unit…</option>
-              {unitOptions(units)}
+              {unitOptions(sources)}
             </select>
             <span>=</span>
             <input
@@ -255,10 +249,9 @@ export function ProductUnitsDialog({
               aria-label="Amount unit"
               value={toId}
               onChange={(e) => setToId(e.target.value)}
-              disabled={!from}
               className={inputClass}
             >
-              <option value="">…</option>
+              <option value="">unit…</option>
               {unitOptions(targets)}
             </select>
             <button type="submit" disabled={!canAdd} className={buttonClass}>
