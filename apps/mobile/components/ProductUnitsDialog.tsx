@@ -59,7 +59,6 @@ export function ProductUnitsDialog({
   const sources = conversionPartners(units, toId)
   const targets = conversionPartners(units, fromId)
   const label = (u: UnitOption) => (u.category === "product" ? u.name : u.abbreviation)
-  const canAdd = Boolean(fromId && toId && Number(amount.replace(",", ".")) > 0)
 
   async function submitBrand() {
     await saveBrand(db, randomUUID, product.id, brandDraft ?? savedBrand)
@@ -67,11 +66,14 @@ export function ProductUnitsDialog({
   }
 
   async function submitConversion() {
-    if (!fromId || !toId || !canAdd) return
+    if (!fromId || !toId) {
+      setError("Choose a unit on each side.")
+      return
+    }
     const problem = await saveConversion(db, randomUUID, {
       productId: product.id,
       fromUnitId: fromId,
-      amount: Number(amount.replace(",", ".")),
+      amount: Number(amount.trim().replace(",", ".")),
       toUnitId: toId,
     })
     setError(problem)
@@ -181,7 +183,7 @@ export function ProductUnitsDialog({
               options={targets.map((u) => ({ value: u.id, label: label(u) }))}
               placeholder="Amount unit…"
             />
-            <Button variant="secondary" size="sm" disabled={!canAdd} onPress={submitConversion}>
+            <Button variant="secondary" size="sm" onPress={submitConversion}>
               Set
             </Button>
             {error ? <Text style={styles.error}>{error}</Text> : null}

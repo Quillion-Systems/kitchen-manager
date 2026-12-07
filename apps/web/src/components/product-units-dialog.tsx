@@ -53,7 +53,6 @@ export function ProductUnitsDialog({
   // the other side.
   const sources = conversionPartners(units, toId || null)
   const targets = conversionPartners(units, fromId || null)
-  const canAdd = Boolean(fromId && toId && Number(amount) > 0)
 
   async function submitBrand(event: FormEvent) {
     event.preventDefault()
@@ -63,11 +62,14 @@ export function ProductUnitsDialog({
 
   async function submitConversion(event: FormEvent) {
     event.preventDefault()
-    if (!canAdd) return
+    if (!fromId || !toId) {
+      setError("Choose a unit on each side.")
+      return
+    }
     const problem = await saveConversion(db, newId, {
       productId: product.id,
       fromUnitId: fromId,
-      amount: Number(amount),
+      amount: Number(amount.trim().replace(",", ".")),
       toUnitId: toId,
     })
     setError(problem)
@@ -237,10 +239,8 @@ export function ProductUnitsDialog({
             <span>=</span>
             <input
               aria-label="Amount"
-              type="number"
               inputMode="decimal"
-              min="0"
-              step="any"
+              placeholder="0"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               className={`w-20 ${inputClass}`}
@@ -254,7 +254,7 @@ export function ProductUnitsDialog({
               <option value="">unit…</option>
               {unitOptions(targets)}
             </select>
-            <button type="submit" disabled={!canAdd} className={buttonClass}>
+            <button type="submit" className={buttonClass}>
               Set
             </button>
           </form>
