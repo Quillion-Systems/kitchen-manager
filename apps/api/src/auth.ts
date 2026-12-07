@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm"
 import { db } from "./db"
 import { household, householdMember } from "./db/household"
 import { DEFAULT_LOCATIONS, location } from "./db/location"
+import { DEFAULT_TAGS, productTag } from "./db/product-tag"
 import * as schema from "./db/schema"
 import { sendEmail } from "./email/mailer"
 import { resetPasswordEmail, verificationEmail } from "./email/templates"
@@ -50,6 +51,9 @@ export const auth = betterAuth({
           await db
             .insert(location)
             .values(DEFAULT_LOCATIONS.map((name) => ({ householdId: h.id, name })))
+          await db
+            .insert(productTag)
+            .values(DEFAULT_TAGS.map((name) => ({ householdId: h.id, name })))
           // Auto-promote to admin when the new user's email is in the
           // ADMIN_EMAILS allowlist. Migration 0004 backfills the same rule
           // for users that existed before the plugin landed; this covers

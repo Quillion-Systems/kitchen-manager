@@ -9,6 +9,7 @@ import * as locationSchema from "./location"
 import * as notesSchema from "./notes"
 import * as productSchema from "./product"
 import * as productConversionSchema from "./product-conversion"
+import * as productTagSchema from "./product-tag"
 import * as authSchema from "./schema"
 import * as unitSchema from "./unit"
 
@@ -28,5 +29,6 @@ export const db = drizzle(client, {
     ...inventoryEventSchema,
     ...locationSchema,
     ...productConversionSchema,
+    ...productTagSchema,
   },
 })

@@ -1,7 +1,14 @@
 import {
+  matchesTags,
   PRODUCTS_QUERY,
   type ProductRow,
   saveProduct,
+  TAG_LINKS_QUERY,
+  type Tag,
+  type TagLinkRow,
+  tagsByProduct,
+  tagsInUse,
+  toggleTag,
   toProductForm,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
@@ -21,6 +28,7 @@ import {
 import { BarcodeScanDialog } from "../../components/BarcodeScanDialog"
 import { ProductDetailsFields } from "../../components/ProductDetailsFields"
 import { ProductUnitsDialog } from "../../components/ProductUnitsDialog"
+import { TagChips, TagFilter } from "../../components/Tags"
 
 // Local-first: reads and writes go straight to the on-device SQLite mirror.
 // usePowerSyncQuery is live — it re-runs whenever the product table changes,
@@ -35,6 +43,17 @@ export default function Products() {
   const [unitsFor, setUnitsFor] = useState<ProductRow | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
   const { data: products, isLoading } = usePowerSyncQuery<ProductRow>(PRODUCTS_QUERY)
+  const { data: links } = usePowerSyncQuery<TagLinkRow>(TAG_LINKS_QUERY)
+  // Tag ids to filter by; forgotten when leaving the screen.
+  const [filter, setFilter] = useState<ReadonlySet<string>>(new Set())
+  const tagsOf = tagsByProduct(links)
+  const filterTags = tagsInUse(
+    links,
+    products.map((p) => p.id),
+  )
+  // A tag can go (deleted, merged) while it's picked; ignore it then.
+  const active = new Set([...filter].filter((id) => filterTags.some((t) => t.id === id)))
+  const shown = products.filter((p) => matchesTags(tagsOf.get(p.id), active))
 
   async function add() {
     if (!form.name.trim()) return
@@ -105,12 +124,23 @@ export default function Products() {
           <Text style={styles.hint}>No products yet — add your first above.</Text>
         ) : (
           <View style={styles.list}>
-            {products.map((p) => (
+            <TagFilter
+              tags={filterTags}
+              selected={active}
+              onToggle={(id) => setFilter(toggleTag(active, id))}
+              onClear={() => setFilter(new Set())}
+              shown={shown.length}
+              total={products.length}
+            />
+            {shown.map((p) => (
               <View key={p.id} style={styles.row}>
-                <Text style={styles.rowName} numberOfLines={1}>
-                  {p.name}
-                  {p.is_non_food ? <Text style={styles.tag}>{"  "}Non-food</Text> : null}
-                </Text>
+                <View style={styles.rowMain}>
+                  <Text style={styles.rowName} numberOfLines={1}>
+                    {p.name}
+                    {p.is_non_food ? <Text style={styles.tag}>{"  "}Non-food</Text> : null}
+                  </Text>
+                  <TagChips tags={tagsOf.get(p.id) ?? []} />
+                </View>
                 <View style={styles.rowActions}>
                   <Pressable
                     onPress={() => setUnitsFor(p)}
@@ -140,7 +170,13 @@ export default function Products() {
         )}
       </ScrollView>
 
-      {editing ? <EditModal row={editing} onClose={() => setEditing(null)} /> : null}
+      {editing ? (
+        <EditModal
+          row={editing}
+          tags={tagsOf.get(editing.id) ?? []}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
 
       {unitsFor ? (
         <ProductUnitsDialog product={unitsFor} onClose={() => setUnitsFor(null)} />
@@ -155,9 +191,14 @@ export default function Products() {
   )
 }
 
-function EditModal({ row, onClose }: { row: ProductRow; onClose: () => void }) {
+function EditModal({ row, tags, onClose }: { row: ProductRow; tags: Tag[]; onClose: () => void }) {
   const db = usePowerSync()
-  const [form, setForm] = useState(() => toProductForm(row))
+  const [form, setForm] = useState(() =>
+    toProductForm(
+      row,
+      tags.map((t) => t.name),
+    ),
+  )
   const [error, setError] = useState<string | null>(null)
 
   async function save() {
@@ -264,6 +305,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
+  rowMain: { flexShrink: 1, gap: 4 },
   rowName: { color: "#e5e5e5", flexShrink: 1, fontSize: 15 },
   tag: { color: "#737373", fontSize: 12 },
   rowActions: { alignItems: "center", flexDirection: "row", gap: 16, marginLeft: 12 },

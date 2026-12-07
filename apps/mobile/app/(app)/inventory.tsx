@@ -19,9 +19,15 @@ import {
   lastDetailsForProduct,
   makeConverter,
   markOpened,
+  matchesTags,
   openedLabel,
   saveInventory,
   sortInventory,
+  TAG_LINKS_QUERY,
+  type TagLinkRow,
+  tagsByProduct,
+  tagsInUse,
+  toggleTag,
   toInventoryForm,
   UNITS_FOR_PRODUCT_QUERY,
   uncountedLabel,
@@ -46,6 +52,7 @@ import {
 import { BarcodeScanDialog } from "../../components/BarcodeScanDialog"
 import { amountText, HistoryDialog, UseDialog } from "../../components/InventoryHistory"
 import { ProductUnitsDialog } from "../../components/ProductUnitsDialog"
+import { TagFilter } from "../../components/Tags"
 import { useSession } from "../../lib/auth-client"
 
 type ProductRow = { id: string; name: string }
@@ -71,9 +78,21 @@ export default function Inventory() {
   const currency = households[0]?.currency ?? null
   const { data: unsorted, isLoading } = usePowerSyncQuery<InventoryListRow>(INVENTORY_LIST_QUERY)
   const listed = withAmountLeft(sortInventory(unsorted), events, graphUnits, graphConversions)
+  // Filtering by the product's tags; forgotten when leaving the screen.
+  const { data: links } = usePowerSyncQuery<TagLinkRow>(TAG_LINKS_QUERY)
+  const [filter, setFilter] = useState<ReadonlySet<string>>(new Set())
+  const tagsOf = tagsByProduct(links)
+  const filterTags = tagsInUse(
+    links,
+    listed.map((item) => item.row.product_id),
+  )
+  // A tag can go (deleted, merged) while it's picked; ignore it then.
+  const active = new Set([...filter].filter((id) => filterTags.some((t) => t.id === id)))
+  const matches = (item: Listed) => matchesTags(tagsOf.get(item.row.product_id), active)
   // Used up: off the main list, history kept.
-  const current = listed.filter((item) => !item.amount.finished)
-  const finished = listed.filter((item) => item.amount.finished)
+  const unfinishedCount = listed.filter((item) => !item.amount.finished).length
+  const current = listed.filter((item) => !item.amount.finished && matches(item))
+  const finished = listed.filter((item) => item.amount.finished && matches(item))
   const options = { locations, currency }
 
   const [editing, setEditing] = useState<InventoryListRow | null>(null)
@@ -200,11 +219,24 @@ export default function Inventory() {
           <AddForm db={db} userId={userId} products={products} {...options} />
         ) : null}
 
+        <TagFilter
+          tags={filterTags}
+          selected={active}
+          onToggle={(id) => setFilter(toggleTag(active, id))}
+          onClear={() => setFilter(new Set())}
+          shown={current.length}
+          total={unfinishedCount}
+        />
+
         {isLoading ? (
           <Text style={styles.hint}>Loading…</Text>
         ) : current.length === 0 && products.length > 0 ? (
           <Text style={styles.hint}>
-            {finished.length ? "Everything's used up." : "No inventory yet — add your first above."}
+            {active.size > 0
+              ? "Nothing with these tags."
+              : finished.length
+                ? "Everything's used up."
+                : "No inventory yet — add your first above."}
           </Text>
         ) : (
           <View style={styles.list}>{current.map(renderRow)}</View>

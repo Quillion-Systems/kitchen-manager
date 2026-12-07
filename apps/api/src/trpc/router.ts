@@ -7,6 +7,7 @@ import { inventoryEventsRouter } from "./routers/inventory-events"
 import { locationsRouter } from "./routers/locations"
 import { notesRouter } from "./routers/notes"
 import { productConversionsRouter } from "./routers/product-conversions"
+import { productTagsRouter } from "./routers/product-tags"
 import { productUnitsRouter } from "./routers/product-units"
 import { productsRouter } from "./routers/products"
 import { unitsRouter } from "./routers/units"
@@ -20,6 +21,7 @@ export const appRouter = router({
   locations: locationsRouter,
   notes: notesRouter,
   productConversions: productConversionsRouter,
+  productTags: productTagsRouter,
   productUnits: productUnitsRouter,
   products: productsRouter,
   units: unitsRouter,

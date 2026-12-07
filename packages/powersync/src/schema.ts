@@ -124,6 +124,23 @@ const location = new Table({
   updated_at: column.text,
 })
 
+// A household's product tags ("Soda", "Cheese"). `merged_into_id` is only
+// ever written on a device, to upload a merge (see tags.ts); it never syncs
+// down because merged tags are gone from the server's stream.
+const product_tag = new Table({
+  name: column.text,
+  merged_into_id: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+})
+
+// One tag on one product.
+const product_tag_link = new Table({
+  product_id: column.text,
+  tag_id: column.text,
+  created_at: column.text,
+})
+
 // The signed-in user's household — a single row. Holds the currency prices use.
 const household = new Table({
   name: column.text,
@@ -140,4 +157,6 @@ export const AppSchema = new Schema({
   inventory,
   inventory_event,
   product_conversion,
+  product_tag,
+  product_tag_link,
 })

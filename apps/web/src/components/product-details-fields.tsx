@@ -3,15 +3,18 @@ import {
   NUTRITION_UNITS_QUERY,
   type NutritionUnit,
   type ProductForm,
+  TAGS_QUERY,
+  type TagRow,
 } from "@kitchen-manager/powersync"
 import { useQuery } from "@powersync/react"
 import { useId } from "react"
+import { TagInput } from "#/components/tags"
 
 const inputClass =
   "w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-sky-500"
 const labelClass = "flex flex-col gap-1 text-xs text-neutral-400"
 
-// The non-food toggle, default shelf life, and nutrition facts, shared by the add form and the edit
+// Tags, the non-food toggle, default shelf life, and nutrition facts, shared by the add form and the edit
 // dialog. Nutrition is hidden for non-food items. With `productId` (editing),
 // amounts can also be per 1 of a unit the product has a conversion for.
 export function ProductDetailsFields({
@@ -26,6 +29,7 @@ export function ProductDetailsFields({
   nutritionOpen?: boolean
 }) {
   const id = useId()
+  const { data: allTags } = useQuery<TagRow>(TAGS_QUERY)
   const { data: units } = useQuery<NutritionUnit>(NUTRITION_UNITS_QUERY, [productId ?? ""])
   const basisValue = form.basis === "unit" ? `unit:${form.basisUnitId}` : (form.basis ?? "")
   const basisUnit = units.find((u) => u.id === form.basisUnitId)
@@ -36,6 +40,11 @@ export function ProductDetailsFields({
 
   return (
     <div className="space-y-3">
+      <TagInput
+        value={form.tags}
+        onChange={(tags) => onChange({ ...form, tags })}
+        suggestions={allTags.map((t) => t.name)}
+      />
       <label className="flex w-fit items-center gap-2 text-sm text-neutral-300">
         <input
           type="checkbox"

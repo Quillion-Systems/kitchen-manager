@@ -3,14 +3,17 @@ import {
   NUTRITION_UNITS_QUERY,
   type NutritionUnit,
   type ProductForm,
+  TAGS_QUERY,
+  type TagRow,
 } from "@kitchen-manager/powersync"
 import { useQuery } from "@powersync/react"
 import { useState } from "react"
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native"
+import { TagInput } from "./Tags"
 
 const BASES = ["g", "ml"] as const
 
-// The non-food toggle, default shelf life, and nutrition facts, shared by the add form and the edit
+// Tags, the non-food toggle, default shelf life, and nutrition facts, shared by the add form and the edit
 // modal. Nutrition is hidden for non-food items. With `productId` (editing),
 // amounts can also be per 1 of a unit the product has a conversion for.
 export function ProductDetailsFields({
@@ -25,6 +28,7 @@ export function ProductDetailsFields({
   nutritionOpen?: boolean
 }) {
   const [open, setOpen] = useState(nutritionOpen)
+  const { data: allTags } = useQuery<TagRow>(TAGS_QUERY)
   const { data: units } = useQuery<NutritionUnit>(NUTRITION_UNITS_QUERY, [productId ?? ""])
   const bases = [
     ...BASES.map((basis) => ({ key: basis, label: `100 ${basis}`, basis, unitId: null })),
@@ -55,6 +59,11 @@ export function ProductDetailsFields({
 
   return (
     <View style={styles.container}>
+      <TagInput
+        value={form.tags}
+        onChange={(tags) => onChange({ ...form, tags })}
+        suggestions={allTags.map((t) => t.name)}
+      />
       <View style={styles.toggleRow}>
         <Text style={styles.text}>Non-food item</Text>
         <Switch
