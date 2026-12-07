@@ -1,4 +1,10 @@
-import { NUTRITION_FIELDS, type NutritionBasis, type ProductForm } from "@kitchen-manager/powersync"
+import {
+  NUTRITION_FIELDS,
+  NUTRITION_UNITS_QUERY,
+  type NutritionUnit,
+  type ProductForm,
+} from "@kitchen-manager/powersync"
+import { useQuery } from "@powersync/react"
 import { useId } from "react"
 
 const inputClass =
@@ -6,17 +12,25 @@ const inputClass =
 const labelClass = "flex flex-col gap-1 text-xs text-neutral-400"
 
 // The non-food toggle, default shelf life, and nutrition facts, shared by the add form and the edit
-// dialog. Nutrition is hidden for non-food items.
+// dialog. Nutrition is hidden for non-food items. With `productId` (editing),
+// amounts can also be per 1 of a unit the product has a conversion for.
 export function ProductDetailsFields({
   form,
   onChange,
+  productId,
   nutritionOpen = false,
 }: {
   form: ProductForm
   onChange: (form: ProductForm) => void
+  productId?: string
   nutritionOpen?: boolean
 }) {
   const id = useId()
+  const { data: units } = useQuery<NutritionUnit>(NUTRITION_UNITS_QUERY, [productId ?? ""])
+  const basisValue = form.basis === "unit" ? `unit:${form.basisUnitId}` : (form.basis ?? "")
+  const basisUnit = units.find((u) => u.id === form.basisUnitId)
+  const servingUnit =
+    form.basis === "unit" ? basisUnit?.name : form.basis === null ? null : form.basis
   const setAmount = (column: keyof ProductForm["amounts"], value: string) =>
     onChange({ ...form, amounts: { ...form.amounts, [column]: value } })
 
@@ -67,8 +81,15 @@ export function ProductDetailsFields({
               Amounts are per
               <select
                 id={`${id}-basis`}
-                value={form.basis ?? ""}
-                onChange={(e) => onChange({ ...form, basis: e.target.value as NutritionBasis })}
+                value={basisValue}
+                onChange={(e) => {
+                  const value = e.target.value
+                  onChange(
+                    value.startsWith("unit:")
+                      ? { ...form, basis: "unit", basisUnitId: value.slice(5) }
+                      : { ...form, basis: value as "g" | "ml", basisUnitId: null },
+                  )
+                }}
                 className={inputClass}
               >
                 {form.basis === null ? (
@@ -78,10 +99,15 @@ export function ProductDetailsFields({
                 ) : null}
                 <option value="g">100 g</option>
                 <option value="ml">100 ml</option>
+                {units.map((u) => (
+                  <option key={u.id} value={`unit:${u.id}`}>
+                    1 {u.name}
+                  </option>
+                ))}
               </select>
             </label>
             <label htmlFor={`${id}-serving`} className={labelClass}>
-              Serving size{form.basis ? ` (${form.basis})` : ""}
+              Serving size{servingUnit ? ` (${servingUnit})` : ""}
               <input
                 id={`${id}-serving`}
                 inputMode="decimal"

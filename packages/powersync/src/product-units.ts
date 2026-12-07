@@ -109,7 +109,8 @@ export async function addNamedUnit(
   return null
 }
 
-// Delete a named unit and its conversions. Refused while inventory uses it.
+// Delete a named unit and its conversions. Refused while inventory, its
+// history, or the product's nutrition facts use it.
 export async function deleteNamedUnit(
   db: AbstractPowerSyncDatabase,
   id: string,
@@ -128,6 +129,8 @@ export async function deleteNamedUnit(
   if (logged.n > 0) {
     return `${logged.n} inventory history ${logged.n === 1 ? "entry uses" : "entries use"} this unit.`
   }
+  const nutrition = await db.getOptional("SELECT id FROM product WHERE nutrition_unit_id = ?", [id])
+  if (nutrition) return "Nutrition facts are per this unit. Change that first."
   await db.writeTransaction(async (tx) => {
     await tx.execute("DELETE FROM product_conversion WHERE from_unit_id = ? OR to_unit_id = ?", [
       id,

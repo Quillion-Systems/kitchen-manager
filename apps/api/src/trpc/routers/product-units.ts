@@ -74,8 +74,8 @@ export const productUnitsRouter = router({
     }
   }),
 
-  // Deletes the unit and its conversions. Refused while inventory or its
-  // history (soft-deleted rows included) still uses it. Deleting a
+  // Deletes the unit and its conversions. Refused while inventory, its
+  // history (soft-deleted rows included), or nutrition facts still use it. Deleting a
   // missing row succeeds, so a retried upload doesn't error.
   delete: householdProcedure.input(unitIdSchema).mutation(async ({ ctx, input }) => {
     const [inUse] = await ctx.db
@@ -92,6 +92,14 @@ export const productUnitsRouter = router({
       .limit(1)
     if (inUse || inHistory) {
       throw new TRPCError({ code: "CONFLICT", message: "Inventory still uses this unit" })
+    }
+    const [inNutrition] = await ctx.db
+      .select({ id: product.id })
+      .from(product)
+      .where(and(eq(product.nutritionUnitId, input.id), eq(product.householdId, ctx.householdId)))
+      .limit(1)
+    if (inNutrition) {
+      throw new TRPCError({ code: "CONFLICT", message: "Nutrition facts are per this unit" })
     }
     await ctx.db
       .delete(unit)

@@ -18,12 +18,14 @@ import { z } from "zod"
 export const productSourceSchema = z.enum(["manual", "open_food_facts"])
 export type ProductSource = z.infer<typeof productSourceSchema>
 
-// Nutrition facts, per 100 g or per 100 ml of product. `nutritionBasis` says
-// which, and is also the unit of `servingSize`. Null means unknown, not zero.
+// Nutrition facts, per 100 g or per 100 ml of product, or per 1 of
+// `nutritionUnitId` ("per 1 egg") when `nutritionBasis` is "unit". The basis is
+// also the unit of `servingSize`. Null means unknown, not zero.
 const nutritionAmount = z.number().nonnegative().nullable()
 
 export const nutritionSchema = z.object({
-  nutritionBasis: z.enum(["g", "ml"]).nullable(),
+  nutritionBasis: z.enum(["g", "ml", "unit"]).nullable(),
+  nutritionUnitId: z.string().uuid().nullable(),
   servingSize: z.number().positive().nullable(),
   caloriesKcal: nutritionAmount,
   proteinG: nutritionAmount,

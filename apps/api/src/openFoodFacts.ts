@@ -70,6 +70,7 @@ function toNutrition(product: NonNullable<OffApiResponse["product"]>): Nutrition
   const nutritionBasis = unit === "g" || unit === "ml" ? unit : null
   return {
     nutritionBasis,
+    nutritionUnitId: null,
     // Zero means "not filled in", and a serving is meaningless without a unit.
     servingSize: (nutritionBasis && toAmount(product.serving_quantity)) || null,
     caloriesKcal: toAmount(nutriments["energy-kcal_100g"]),

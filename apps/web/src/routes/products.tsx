@@ -205,7 +205,7 @@ function EditModal({ row, onClose }: { row: ProductRow; onClose: () => void }) {
             className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-sky-500"
           />
         </label>
-        <ProductDetailsFields form={form} onChange={setForm} nutritionOpen />
+        <ProductDetailsFields form={form} onChange={setForm} productId={row.id} nutritionOpen />
         {error && (
           <p role="alert" className="text-sm text-red-400">
             {error}
