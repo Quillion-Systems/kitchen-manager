@@ -3,6 +3,7 @@ import {
   addNamedUnit,
   CONVERSIONS_QUERY,
   type ConversionRow,
+  conversionPartners,
   deleteConversion,
   deleteNamedUnit,
   NAMED_UNITS_QUERY,
@@ -53,16 +54,12 @@ export function ProductUnitsDialog({
 
   const savedBrand = current[0]?.name ?? ""
   const units = [...namedUnits, ...standardUnits]
-  const from = units.find((u) => u.id === fromId)
-  // Standard units in one category already convert, so they aren't offered
-  // against each other.
-  const targets = units.filter(
-    (u) =>
-      u.id !== fromId &&
-      (u.category === "product" || from?.category === "product" || u.category !== from?.category),
-  )
+  // Either side can be picked first; each list leaves out what can't pair with
+  // the other side.
+  const sources = conversionPartners(units, toId)
+  const targets = conversionPartners(units, fromId)
   const label = (u: UnitOption) => (u.category === "product" ? u.name : u.abbreviation)
-  const canAdd = Boolean(from && toId && Number(amount.replace(",", ".")) > 0)
+  const canAdd = Boolean(fromId && toId && Number(amount.replace(",", ".")) > 0)
 
   async function submitBrand() {
     await saveBrand(db, randomUUID, product.id, brandDraft ?? savedBrand)
@@ -167,11 +164,8 @@ export function ProductUnitsDialog({
 
             <Select
               value={fromId}
-              onValueChange={(id) => {
-                setFromId(id)
-                setToId(null)
-              }}
-              options={units.map((u) => ({ value: u.id, label: `1 ${label(u)}` }))}
+              onValueChange={setFromId}
+              options={sources.map((u) => ({ value: u.id, label: `1 ${label(u)}` }))}
               placeholder="Unit…"
             />
             <Field
@@ -186,7 +180,6 @@ export function ProductUnitsDialog({
               onValueChange={setToId}
               options={targets.map((u) => ({ value: u.id, label: label(u) }))}
               placeholder="Amount unit…"
-              disabled={!from}
             />
             <Button variant="secondary" size="sm" disabled={!canAdd} onPress={submitConversion}>
               Set

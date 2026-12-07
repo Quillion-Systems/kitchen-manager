@@ -61,6 +61,7 @@ export {
   BRANDS_QUERY,
   CONVERSIONS_QUERY,
   type ConversionRow,
+  conversionPartners,
   deleteConversion,
   deleteNamedUnit,
   GRAPH_CONVERSIONS_QUERY,
