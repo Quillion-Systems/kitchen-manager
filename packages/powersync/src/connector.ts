@@ -226,6 +226,38 @@ export function createConnector(
             }
           }
 
+          if (op.table === "inventory_event") {
+            const amount = (value: unknown) =>
+              value === undefined || value === null ? value : Number(value)
+            switch (op.op) {
+              case UpdateType.PUT:
+                await trpc.inventoryEvents.create.mutate({
+                  id: op.id,
+                  inventoryId: String(data.inventory_id ?? ""),
+                  kind: data.kind as "used" | "wasted" | "adjusted" | "moved" | "opened",
+                  qty: amount(data.qty),
+                  unitId: data.unit_id as string | null | undefined,
+                  reason: data.reason as "expired" | "spoiled" | "other" | null | undefined,
+                  locationId: data.location_id as string | null | undefined,
+                  occurredAt: data.occurred_at as string | undefined,
+                })
+                break
+              case UpdateType.PATCH:
+                await trpc.inventoryEvents.update.mutate({
+                  id: op.id,
+                  qty: amount(data.qty) ?? undefined,
+                  unitId: (data.unit_id as string | null | undefined) ?? undefined,
+                  reason: data.reason as "expired" | "spoiled" | "other" | null | undefined,
+                  occurredAt: data.occurred_at as string | undefined,
+                })
+                break
+              case UpdateType.DELETE:
+                await trpc.inventoryEvents.softDelete.mutate({ id: op.id })
+                break
+            }
+            continue
+          }
+
           if (op.table === "unit") {
             // Only named units are written on a device; standard units are
             // server-managed reference data.

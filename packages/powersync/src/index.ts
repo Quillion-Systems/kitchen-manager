@@ -1,5 +1,23 @@
 export { createConnector, type FetchCredentials } from "./connector"
 export {
+  AMOUNT_EVENTS_QUERY,
+  type AmountEvent,
+  type AmountLeft,
+  amountLeft,
+  correctAmountLeft,
+  HISTORY_QUERY,
+  type HistoryRow,
+  historyLabel,
+  removeEvent,
+  saveUse,
+  toUseForm,
+  type UseForm,
+  uncountedLabel,
+  WASTE_REASONS,
+  type WasteReason,
+  withAmountLeft,
+} from "./history"
+export {
   addLocation,
   CURRENCIES,
   deleteLocation,
@@ -14,6 +32,7 @@ export {
   setCurrency,
 } from "./household"
 export {
+  deleteInventory,
   expiryDay,
   formatQty,
   freshnessLabel,

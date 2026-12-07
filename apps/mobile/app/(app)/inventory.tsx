@@ -1,6 +1,9 @@
 import {
+  AMOUNT_EVENTS_QUERY,
+  type AmountEvent,
+  type AmountLeft,
+  deleteInventory,
   formatPrice,
-  formatQty,
   freshnessLabel,
   GRAPH_CONVERSIONS_QUERY,
   GRAPH_UNITS_QUERY,
@@ -17,11 +20,12 @@ import {
   makeConverter,
   markOpened,
   openedLabel,
-  roundAmount,
   saveInventory,
   sortInventory,
   toInventoryForm,
   UNITS_FOR_PRODUCT_QUERY,
+  uncountedLabel,
+  withAmountLeft,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { randomUUID } from "expo-crypto"
@@ -40,12 +44,16 @@ import {
   View,
 } from "react-native"
 import { BarcodeScanDialog } from "../../components/BarcodeScanDialog"
+import { amountText, HistoryDialog, UseDialog } from "../../components/InventoryHistory"
+import { ProductUnitsDialog } from "../../components/ProductUnitsDialog"
 import { useSession } from "../../lib/auth-client"
 
 type ProductRow = { id: string; name: string }
 type UnitRow = { id: string; abbreviation: string; category: string }
 type Db = ReturnType<typeof usePowerSync>
 type FieldOptions = { locations: LocationRow[]; currency: string | null }
+
+type Listed = { row: InventoryListRow; amount: AmountLeft }
 
 export default function Inventory() {
   const db = usePowerSync()
@@ -57,26 +65,113 @@ export default function Inventory() {
   )
   const { data: graphUnits } = usePowerSyncQuery<GraphUnit>(GRAPH_UNITS_QUERY)
   const { data: graphConversions } = usePowerSyncQuery<GraphConversion>(GRAPH_CONVERSIONS_QUERY)
+  const { data: events } = usePowerSyncQuery<AmountEvent>(AMOUNT_EVENTS_QUERY)
   const { data: locations } = usePowerSyncQuery<LocationRow>(LOCATIONS_QUERY)
   const { data: households } = usePowerSyncQuery<HouseholdRow>(HOUSEHOLD_QUERY)
   const currency = households[0]?.currency ?? null
   const { data: unsorted, isLoading } = usePowerSyncQuery<InventoryListRow>(INVENTORY_LIST_QUERY)
-  const rows = sortInventory(unsorted)
+  const listed = withAmountLeft(sortInventory(unsorted), events, graphUnits, graphConversions)
+  // Used up: off the main list, history kept.
+  const current = listed.filter((item) => !item.amount.finished)
+  const finished = listed.filter((item) => item.amount.finished)
   const options = { locations, currency }
 
-  // "2 bottle (600 mL)": a named unit also shows what it holds, when known.
-  const converted = (row: InventoryListRow) => {
-    if (row.unit_category !== "product") return ""
-    const found = makeConverter(graphUnits, graphConversions, row.product_id).inStandardUnit(
-      formatQty(row.qty),
-      row.unit_id,
-    )
-    return found ? ` (${roundAmount(found.amount)} ${found.abbreviation})` : ""
+  const [editing, setEditing] = useState<InventoryListRow | null>(null)
+  // Dialogs by item id, so they follow the item's live amount left.
+  const [using, setUsing] = useState<string | null>(null)
+  const [historyOf, setHistoryOf] = useState<string | null>(null)
+  const [conversionsFor, setConversionsFor] = useState<{ id: string; name: string } | null>(null)
+  const [showFinished, setShowFinished] = useState(false)
+
+  const converterFor = (productId: string) => makeConverter(graphUnits, graphConversions, productId)
+  const find = (id: string | null) => listed.find((item) => item.row.id === id)
+  const usingItem = find(using)
+  const historyItem = find(historyOf)
+  // One modal at a time on mobile: the conversion editor replaces the dialog
+  // that asked for it.
+  const addConversion = (row: InventoryListRow) => {
+    setUsing(null)
+    setHistoryOf(null)
+    setConversionsFor({ id: row.product_id, name: row.product_name ?? "—" })
   }
 
-  const [editing, setEditing] = useState<InventoryListRow | null>(null)
-
-  const remove = (id: string) => db.execute("DELETE FROM inventory WHERE id = ?", [id])
+  const renderRow = ({ row, amount }: Listed) => {
+    const opened = openedLabel(row)
+    const name = row.product_name ?? "row"
+    const warning = uncountedLabel(amount.uncounted)
+    const meta = [freshnessLabel(row), opened, row.price ? formatPrice(row.price, currency) : null]
+      .filter(Boolean)
+      .join(" · ")
+    return (
+      <View key={row.id} style={[styles.row, amount.finished && styles.rowFinished]}>
+        <View style={styles.rowTop}>
+          <Text style={styles.rowName} numberOfLines={1}>
+            {row.product_name ?? "—"}
+          </Text>
+          <Text style={styles.rowQty}>
+            {amount.finished
+              ? "Used up"
+              : amountText(amount.left, row, converterFor(row.product_id).inStandardUnit)}
+          </Text>
+        </View>
+        {row.location_name ? <Text style={styles.rowLocation}>{row.location_name}</Text> : null}
+        {meta ? <Text style={styles.rowMeta}>{meta}</Text> : null}
+        {warning ? (
+          <Pressable onPress={() => addConversion(row)} hitSlop={4}>
+            <Text style={styles.warning}>
+              {warning} <Text style={styles.hintLink}>Add a conversion</Text>
+            </Text>
+          </Pressable>
+        ) : null}
+        {row.notes ? (
+          <Text style={styles.rowMeta} numberOfLines={2}>
+            {row.notes}
+          </Text>
+        ) : null}
+        <View style={styles.rowActions}>
+          {amount.finished ? null : (
+            <Pressable
+              onPress={() => setUsing(row.id)}
+              hitSlop={8}
+              accessibilityLabel={`Use ${name}`}
+            >
+              <Text style={styles.useButton}>Use</Text>
+            </Pressable>
+          )}
+          {opened || amount.finished ? null : (
+            <Pressable
+              onPress={() => markOpened(db, row.id)}
+              hitSlop={8}
+              accessibilityLabel={`Mark ${name} opened`}
+            >
+              <Text style={styles.editButton}>Mark opened</Text>
+            </Pressable>
+          )}
+          <Pressable
+            onPress={() => setHistoryOf(row.id)}
+            hitSlop={8}
+            accessibilityLabel={`History of ${name}`}
+          >
+            <Text style={styles.editButton}>History</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setEditing(row)}
+            hitSlop={8}
+            accessibilityLabel={`Edit ${name}`}
+          >
+            <Text style={styles.editButton}>Edit</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => deleteInventory(db, row.id)}
+            hitSlop={8}
+            accessibilityLabel={`Delete ${name}`}
+          >
+            <Text style={styles.deleteButton}>✕</Text>
+          </Pressable>
+        </View>
+      </View>
+    )
+  }
 
   return (
     <KeyboardAvoidingView
@@ -107,73 +202,50 @@ export default function Inventory() {
 
         {isLoading ? (
           <Text style={styles.hint}>Loading…</Text>
-        ) : rows.length === 0 && products.length > 0 ? (
-          <Text style={styles.hint}>No inventory yet — add your first above.</Text>
+        ) : current.length === 0 && products.length > 0 ? (
+          <Text style={styles.hint}>
+            {finished.length ? "Everything's used up." : "No inventory yet — add your first above."}
+          </Text>
         ) : (
-          <View style={styles.list}>
-            {rows.map((row) => {
-              const opened = openedLabel(row)
-              const meta = [
-                freshnessLabel(row),
-                opened,
-                row.price ? formatPrice(row.price, currency) : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-              return (
-                <View key={row.id} style={styles.row}>
-                  <View style={styles.rowTop}>
-                    <Text style={styles.rowName} numberOfLines={1}>
-                      {row.product_name ?? "—"}
-                    </Text>
-                    <Text style={styles.rowQty}>
-                      {formatQty(row.qty)} {row.unit_abbrev ?? ""}
-                      {converted(row)}
-                    </Text>
-                  </View>
-                  {row.location_name ? (
-                    <Text style={styles.rowLocation}>{row.location_name}</Text>
-                  ) : null}
-                  {meta ? <Text style={styles.rowMeta}>{meta}</Text> : null}
-                  {row.notes ? (
-                    <Text style={styles.rowMeta} numberOfLines={2}>
-                      {row.notes}
-                    </Text>
-                  ) : null}
-                  <View style={styles.rowActions}>
-                    {opened ? null : (
-                      <Pressable
-                        onPress={() => markOpened(db, row.id)}
-                        hitSlop={8}
-                        accessibilityLabel={`Mark ${row.product_name ?? "row"} opened`}
-                      >
-                        <Text style={styles.editButton}>Mark opened</Text>
-                      </Pressable>
-                    )}
-                    <Pressable
-                      onPress={() => setEditing(row)}
-                      hitSlop={8}
-                      accessibilityLabel={`Edit ${row.product_name ?? "row"}`}
-                    >
-                      <Text style={styles.editButton}>Edit</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => remove(row.id)}
-                      hitSlop={8}
-                      accessibilityLabel={`Delete ${row.product_name ?? "row"}`}
-                    >
-                      <Text style={styles.deleteButton}>✕</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              )
-            })}
-          </View>
+          <View style={styles.list}>{current.map(renderRow)}</View>
         )}
+
+        {finished.length > 0 ? (
+          <View style={styles.list}>
+            <Pressable onPress={() => setShowFinished((v) => !v)} hitSlop={8}>
+              <Text style={styles.hint}>
+                {showFinished ? "Hide" : "Show"} used up ({finished.length})
+              </Text>
+            </Pressable>
+            {showFinished ? finished.map(renderRow) : null}
+          </View>
+        ) : null}
       </ScrollView>
 
       {editing ? (
         <EditModal db={db} row={editing} {...options} onClose={() => setEditing(null)} />
+      ) : null}
+      {usingItem ? (
+        <UseDialog
+          row={usingItem.row}
+          convert={converterFor(usingItem.row.product_id).convert}
+          onAddConversion={() => addConversion(usingItem.row)}
+          onClose={() => setUsing(null)}
+        />
+      ) : null}
+      {historyItem ? (
+        <HistoryDialog
+          row={historyItem.row}
+          amount={historyItem.amount}
+          currency={currency}
+          convert={converterFor(historyItem.row.product_id).convert}
+          inStandardUnit={converterFor(historyItem.row.product_id).inStandardUnit}
+          onAddConversion={() => addConversion(historyItem.row)}
+          onClose={() => setHistoryOf(null)}
+        />
+      ) : null}
+      {conversionsFor ? (
+        <ProductUnitsDialog product={conversionsFor} onClose={() => setConversionsFor(null)} />
       ) : null}
     </KeyboardAvoidingView>
   )
@@ -217,7 +289,7 @@ function InventoryFields({
     <>
       <View style={styles.formRow}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.label}>Quantity</Text>
+          <Text style={styles.label}>Amount bought</Text>
           <TextInput
             testID={tid("qty-input")}
             style={styles.input}
@@ -427,6 +499,7 @@ function EditModal({
       isNew: false,
       id: row.id,
       previousOpenedAt: row.opened_at,
+      previousLocationId: row.location_id,
     })
     setError(problem)
     if (!problem) onClose()
@@ -618,6 +691,9 @@ const styles = StyleSheet.create({
   rowTop: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
   rowName: { color: "#e5e5e5", flexShrink: 1, fontSize: 15, fontWeight: "500" },
   rowQty: { color: "#a3a3a3", fontSize: 14 },
+  rowFinished: { opacity: 0.7 },
+  warning: { color: "#fcd34d", fontSize: 12 },
+  useButton: { color: "#38bdf8", fontSize: 13, fontWeight: "600" },
   rowMeta: { color: "#737373", fontSize: 12 },
   rowLocation: { color: "#a3a3a3", fontSize: 12 },
   toggleRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },

@@ -52,3 +52,8 @@ streams:
   product_unit:
     auto_subscribe: true
     query: SELECT * FROM unit WHERE household_id = auth.parameter('household_id')
+  # What happened to each item (used, wasted, moved, …). Removed entries are
+  # soft-deleted, so they drop out of this query and off every device.
+  inventory_event:
+    auto_subscribe: true
+    query: SELECT * FROM inventory_event WHERE household_id = auth.parameter('household_id') AND deleted_at IS NULL

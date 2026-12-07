@@ -9,6 +9,19 @@ export {
   type UpdateInventory,
   updateInventorySchema,
 } from "./inventory"
+export {
+  INVENTORY_EVENT_KINDS,
+  type InventoryEventKind,
+  inventoryEventIdSchema,
+  inventoryEventKindSchema,
+  type NewInventoryEvent,
+  newInventoryEventSchema,
+  type UpdateInventoryEvent,
+  updateInventoryEventSchema,
+  WASTE_REASONS,
+  type WasteReason,
+  wasteReasonSchema,
+} from "./inventory-event"
 export { locationIdSchema, newLocationSchema, updateLocationSchema } from "./location"
 export {
   type NewNote,
