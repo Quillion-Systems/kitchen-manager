@@ -64,7 +64,7 @@ export function ShoppingList({
 
   return (
     <section
-      className={`flex w-full flex-col gap-5 rounded-3xl border border-border bg-surface p-6 ${className ?? ""}`}
+      className={`flex w-full flex-col gap-5 rounded-3xl border border-border bg-surface p-4 sm:p-6 ${className ?? ""}`}
     >
       <header className="flex items-center justify-between gap-3">
         <h2 className="text-2xl font-extrabold text-foreground">{title}</h2>
@@ -161,8 +161,9 @@ export function ShoppingListRow({
   const nameClasses = item.checked
     ? "text-muted-foreground line-through decoration-forest-400"
     : "text-foreground"
+  const qtyColor = item.checked ? "text-muted-foreground" : "text-foreground"
   return (
-    <li className="flex min-h-[56px] items-center gap-3 border-t border-border px-4 py-2 first:border-t-0">
+    <li className="flex min-h-[56px] items-center gap-2 border-t border-border px-3 py-2 first:border-t-0 sm:gap-3 sm:px-4">
       <Checkbox
         checked={item.checked}
         onCheckedChange={(checked) => onToggle?.(item.id, checked)}
@@ -177,12 +178,17 @@ export function ShoppingListRow({
               {item.tag.label}
             </Badge>
           ) : null}
+          {/* Phones: the quantity sits under the name, so long tags can't
+              collide with it. From sm up it moves to the right-hand column. */}
+          {item.qty ? (
+            <span className={`basis-full font-mono text-sm font-medium sm:hidden ${qtyColor}`}>
+              {item.qty}
+            </span>
+          ) : null}
         </span>
       </Checkbox>
       {item.qty ? (
-        <span
-          className={`shrink-0 font-mono text-sm font-medium ${item.checked ? "text-muted-foreground" : "text-foreground"}`}
-        >
+        <span className={`hidden shrink-0 font-mono text-sm font-medium sm:inline ${qtyColor}`}>
           {item.qty}
         </span>
       ) : null}

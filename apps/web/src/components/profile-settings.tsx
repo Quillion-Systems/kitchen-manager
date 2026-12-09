@@ -68,7 +68,7 @@ export function ProfileSettings({
 }: ProfileSettingsProps) {
   return (
     <section
-      className={`flex w-full flex-col gap-6 rounded-3xl border border-border bg-surface p-6 ${className ?? ""}`}
+      className={`flex w-full flex-col gap-6 rounded-3xl border border-border bg-surface p-4 sm:p-6 ${className ?? ""}`}
     >
       <header>
         <h2 className="text-2xl font-extrabold text-foreground">Profile</h2>
