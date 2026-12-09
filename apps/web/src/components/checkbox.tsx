@@ -33,11 +33,13 @@ export function Checkbox({
       />
       <span
         aria-hidden="true"
-        className={`grid size-6 place-items-center rounded-md border-[1.5px] transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-accent ${boxClasses}`}
+        className={`grid size-6 shrink-0 place-items-center rounded-md border-[1.5px] transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-accent ${boxClasses}`}
       >
         {checked ? <Check className="size-4 text-accent" strokeWidth={3} /> : null}
       </span>
-      {children ? <span className="text-sm font-medium text-foreground">{children}</span> : null}
+      {children ? (
+        <span className="min-w-0 text-sm font-medium text-foreground">{children}</span>
+      ) : null}
     </label>
   )
 }

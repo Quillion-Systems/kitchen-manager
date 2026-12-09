@@ -67,7 +67,7 @@ export function ProductView({ product, actions, className }: ProductViewProps) {
 
   return (
     <article
-      className={`flex w-full flex-col gap-6 rounded-3xl border border-border bg-surface p-6 ${className ?? ""}`}
+      className={`flex w-full flex-col gap-6 rounded-3xl border border-border bg-surface p-4 sm:p-6 ${className ?? ""}`}
     >
       <header className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
@@ -103,7 +103,7 @@ export function ProductView({ product, actions, className }: ProductViewProps) {
 function ShelfLife({ days, openedDays }: { days?: number | null; openedDays?: number | null }) {
   if (days == null && openedDays == null) return null
   return (
-    <dl className="grid grid-cols-2 gap-3">
+    <dl className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
       {days != null ? <Fact label="Lasts" value={formatDays(days)} /> : null}
       {openedDays != null ? <Fact label="After opening" value={formatDays(openedDays)} /> : null}
     </dl>
