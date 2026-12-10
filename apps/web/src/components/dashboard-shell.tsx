@@ -184,7 +184,7 @@ function SidebarNavItem({
   active: boolean
 }) {
   const base =
-    "flex h-11 items-center justify-between rounded-[14px] pr-3 pl-3.5 text-[15px] transition-colors"
+    "flex h-11 items-center justify-between rounded-[14px] pr-3 pl-3.5 text-sm transition-colors"
   const tone = active
     ? "bg-accent font-bold text-accent-foreground"
     : "font-medium text-cream-50 hover:bg-forest-800"
@@ -246,18 +246,13 @@ function DesktopHeader({
     <header className="hidden items-center justify-between gap-6 px-10 pt-9 pb-5 md:flex">
       <div className="flex min-w-0 flex-col gap-1">
         {dateLabel ? (
-          <div className="text-xs font-normal uppercase tracking-[0.06em] text-forest-700">
+          <div className="text-xs font-normal uppercase tracking-[0.06em] tabular-nums text-forest-700">
             {dateLabel}
           </div>
         ) : null}
         <h1 className="text-4xl font-extrabold leading-[1.1] tracking-[-0.03em] text-foreground">
           {greeting}
-          {greetingName ? (
-            <>
-              <span className="font-sans">, </span>
-              <span className="font-serif font-normal italic">{greetingName}</span>
-            </>
-          ) : null}
+          {greetingName ? `, ${greetingName}` : null}
         </h1>
       </div>
       <div className="flex shrink-0 items-center gap-3">
@@ -340,19 +335,14 @@ function MobileGreeting({
   return (
     <div className="flex flex-col gap-1 pt-2 pb-6 md:hidden">
       {dateLabel ? (
-        <div className="text-xs font-normal uppercase tracking-[0.06em] text-forest-700">
+        <div className="text-xs font-normal uppercase tracking-[0.06em] tabular-nums text-forest-700">
           {dateLabel}
         </div>
       ) : null}
       {greeting ? (
-        <h1 className="text-[32px] font-extrabold leading-[1.1] tracking-[-0.055em] text-foreground">
+        <h1 className="text-3xl font-extrabold leading-[1.1] tracking-[-0.055em] text-foreground">
           {greeting}
-          {greetingName ? (
-            <>
-              <span className="font-sans">, </span>
-              <span className="font-serif font-normal italic">{greetingName}</span>
-            </>
-          ) : null}
+          {greetingName ? `, ${greetingName}` : null}
         </h1>
       ) : null}
     </div>

@@ -1,7 +1,7 @@
 import { Check, TriangleAlert, X } from "lucide-react"
-import { useLayoutEffect, useRef, useState } from "react"
+import { type ComponentType, useLayoutEffect, useRef, useState } from "react"
 
-export type AlertVariant = "error" | "warning" | "success"
+export type AlertVariant = "error" | "warning" | "success" | "info"
 
 export type AlertProps = {
   message: string
@@ -70,10 +70,37 @@ const variantStyles: Record<AlertVariant, { container: string; icon: string; tex
     icon: "bg-primary text-accent",
     text: "text-soft-foreground",
   },
+  // Neutral heads-up that isn't good or bad news, like a recipe's notes.
+  info: {
+    container: "bg-muted",
+    icon: "bg-primary text-primary-foreground",
+    text: "text-foreground",
+  },
 }
 
-const iconFor: Record<AlertVariant, typeof Check> = {
+// A bare "i" (dot + stem). Lucide's Info draws its own circle, which looks
+// like a ring inside the filled badge, so the info variant uses this instead.
+function InfoGlyph({ className, strokeWidth = 3 }: { className?: string; strokeWidth?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M12 11v6" />
+      <path d="M12 7.01V7" />
+    </svg>
+  )
+}
+
+const iconFor: Record<AlertVariant, ComponentType<{ className?: string; strokeWidth?: number }>> = {
   error: X,
   warning: TriangleAlert,
   success: Check,
+  info: InfoGlyph,
 }

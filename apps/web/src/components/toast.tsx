@@ -28,7 +28,7 @@ export function Toast({ message, icon, action, className, ...rest }: ToastProps)
           {icon}
         </span>
       ) : null}
-      <span className="flex-1 text-[15px]">{message}</span>
+      <span className="flex-1 text-sm">{message}</span>
       {action ? (
         <button
           type="button"

@@ -18,7 +18,7 @@ export function RemovableChip({
 }: RemovableChipProps) {
   return (
     <span
-      className={`inline-flex h-8 items-center gap-1.5 rounded-full bg-primary pl-[14px] pr-1.5 text-[13px] font-semibold text-background ${className ?? ""}`}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-full bg-primary pl-[14px] pr-1.5 text-xs font-semibold text-background ${className ?? ""}`}
       {...rest}
     >
       {children}

@@ -2,8 +2,8 @@
  * Design tokens — typography.
  *
  * Font loading:
- *   - Web: @fontsource-variable/bricolage-grotesque + @fontsource/instrument-serif,
- *     imported in apps/web/src/styles.css.
+ *   - Web: Google Fonts Manrope (wght 200..800), linked in
+ *     apps/web/src/routes/__root.tsx and imported in apps/web/src/styles.css.
  *   - Mobile: @expo-google-fonts/bricolage-grotesque + @expo-google-fonts/instrument-serif,
  *     loaded via useFonts in apps/mobile/app/_layout.tsx.
  *
@@ -12,9 +12,9 @@
 
 export const fontFamilies = {
   /** Primary sans. Variable font covers all weights (200–800). */
-  sans: "'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, -apple-system, sans-serif",
-  /** Display serif. Instrument Serif ships only 400. */
-  serif: "'Instrument Serif', Georgia, serif",
+  sans: '"Manrope", system-ui, -apple-system, sans-serif',
+  /** Unified with sans so no mixed serif font is used. */
+  serif: '"Manrope", system-ui, -apple-system, sans-serif',
 } as const
 
 /**

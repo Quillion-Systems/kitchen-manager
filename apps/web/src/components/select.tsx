@@ -140,7 +140,7 @@ export function Select<T extends string = string>({
                     moveFocus(option.value, -1)
                   }
                 }}
-                className={`flex h-11 w-full items-center justify-between rounded-[14px] px-3 text-left text-[15px] outline-none transition-colors hover:bg-cream-100 focus-visible:bg-cream-100 disabled:cursor-not-allowed disabled:text-muted-foreground ${
+                className={`flex h-11 w-full items-center justify-between rounded-[14px] px-3 text-left text-sm outline-none transition-colors hover:bg-cream-100 focus-visible:bg-cream-100 disabled:cursor-not-allowed disabled:text-muted-foreground ${
                   isSelected ? "bg-soft" : ""
                 }`}
               >
