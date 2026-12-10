@@ -32,15 +32,15 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - expo-constants@57.0.9
   - expo-linking@57.0.5
-  - '@expo/ui@57.0.20'
+  - "@expo/ui@57.0.20"
   - expo-glass-effect@57.0.4
   - expo-router@57.0.23
   - expo-modules-core@57.0.19
   - expo-modules-jsi@57.1.1
-  - '@storybook/builder-vite@10.6.7'
-  - '@storybook/react-dom-shim@10.6.7'
-  - '@storybook/react-vite@10.6.7'
-  - '@storybook/react@10.6.7'
+  - "@storybook/builder-vite@10.6.7"
+  - "@storybook/react-dom-shim@10.6.7"
+  - "@storybook/react-vite@10.6.7"
+  - "@storybook/react@10.6.7"
   - storybook-addon-pseudo-states@10.6.7
   - storybook@10.6.7
 
