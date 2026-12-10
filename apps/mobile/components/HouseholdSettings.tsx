@@ -8,11 +8,13 @@ import {
   LOCATIONS_QUERY,
   type LocationRow,
   mergeTags,
+  RECIPE_TAGS_QUERY,
   renameLocation,
   renameTag,
   setCurrency,
   TAG_NAME_MAX,
   TAGS_QUERY,
+  type TagKind,
   type TagRow,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
@@ -29,7 +31,8 @@ export function HouseholdSettings() {
       <View style={styles.body}>
         <CurrencyField />
         <Locations />
-        <Tags />
+        <Tags kind="product" />
+        <Tags kind="recipe" />
       </View>
     </View>
   )
@@ -193,29 +196,36 @@ function LocationItem({
   )
 }
 
-const products = (n: number) => `${n} ${n === 1 ? "product" : "products"}`
+// "3 products", "1 recipe".
+const things = (kind: TagKind) => (n: number) => `${n} ${kind}${n === 1 ? "" : "s"}`
 
-// Product tags: rename, merge (when renaming onto a taken name), delete. New
-// tags are made while tagging a product.
-function Tags() {
-  const { data: tags } = usePowerSyncQuery<TagRow>(TAGS_QUERY)
+// Product or recipe tags: rename, merge (when renaming onto a taken name),
+// delete. New tags are made while tagging a product or recipe.
+function Tags({ kind }: { kind: TagKind }) {
+  const { data: tags } = usePowerSyncQuery<TagRow>(
+    kind === "product" ? TAGS_QUERY : RECIPE_TAGS_QUERY,
+  )
   return (
     <View style={styles.body}>
-      <Text style={styles.label}>Product tags</Text>
+      <Text style={styles.label}>{kind === "product" ? "Product tags" : "Recipe tags"}</Text>
       {tags.length === 0 ? (
-        <Text style={styles.hint}>No tags yet. Add them while editing a product.</Text>
+        <Text style={styles.hint}>No tags yet. Add them while editing a {kind}.</Text>
       ) : null}
       {tags.map((t) => (
-        <TagItem key={t.id} tag={t} />
+        <TagItem key={t.id} tag={t} kind={kind} />
       ))}
       <Text style={styles.hint}>
-        New tags are added from a product. Deleting a tag takes it off every product.
+        New tags are added from a {kind}. Deleting a tag takes it off every {kind}.
       </Text>
     </View>
   )
 }
 
-function TagItem({ tag }: { tag: TagRow }) {
+function TagItem({ tag, kind }: { tag: TagRow; kind: TagKind }) {
+  const products = things(kind)
+  // "tag" for products (as before), "recipe tag" for recipes, so labels stay
+  // unique when both lists have a tag called "Baking".
+  const tagWord = kind === "product" ? "tag" : "recipe tag"
   const db = usePowerSync()
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -241,12 +251,13 @@ function TagItem({ tag }: { tag: TagRow }) {
         tag.id,
         clash.id,
         keep === "theirs" ? clash.name : tag.name,
+        kind,
       )
       if (problem) setError(problem)
       else reset()
       return
     }
-    const result = await renameTag(db, tag.id, draft)
+    const result = await renameTag(db, tag.id, draft, kind)
     setError(result.problem)
     setClash(result.problem ? (result.clash ?? null) : null)
     setMerge(false)
@@ -260,7 +271,11 @@ function TagItem({ tag }: { tag: TagRow }) {
           Delete "{tag.name}"? It comes off {products(tag.use_count)}.
         </Text>
         <View style={styles.itemActions}>
-          <Pressable onPress={() => deleteTag(db, tag.id)} hitSlop={8} accessibilityRole="button">
+          <Pressable
+            onPress={() => deleteTag(db, tag.id, kind)}
+            hitSlop={8}
+            accessibilityRole="button"
+          >
             <Text style={styles.error}>Delete</Text>
           </Pressable>
           <Pressable onPress={() => setConfirmDelete(false)} hitSlop={8} accessibilityRole="button">
@@ -281,14 +296,14 @@ function TagItem({ tag }: { tag: TagRow }) {
           <Pressable
             onPress={() => setDraft(tag.name)}
             hitSlop={8}
-            accessibilityLabel={`Rename tag ${tag.name}`}
+            accessibilityLabel={`Rename ${tagWord} ${tag.name}`}
           >
             <Text style={styles.muted}>Rename</Text>
           </Pressable>
           <Pressable
             onPress={() => setConfirmDelete(true)}
             hitSlop={8}
-            accessibilityLabel={`Delete tag ${tag.name}`}
+            accessibilityLabel={`Delete ${tagWord} ${tag.name}`}
           >
             <Text style={styles.delete}>✕</Text>
           </Pressable>

@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest"
 import {
   emptyIngredient,
   emptyStep,
+  fromSectionRows,
+  moveItem,
   parseAmount,
   planLines,
   type RecipeForm,
   recipeFormProblem,
+  sameRecipeForm,
   toRecipeForm,
+  toSectionRows,
 } from "../src/recipes"
 
 const form = (changes: Partial<RecipeForm> = {}): RecipeForm => ({
@@ -75,5 +79,47 @@ describe("planLines", () => {
       stored.map(({ id, ...values }) => ({ id, values })),
     )
     expect(plan).toEqual({ insert: [], update: [], remove: [] })
+  })
+})
+
+describe("section rows", () => {
+  const line = (name: string, section: string) => ({ ...emptyIngredient(), name, section })
+
+  it("puts a heading before each run of lines with a section, and back", () => {
+    const lines = [line("Pasta", ""), line("Tomatoes", "Sauce"), line("Garlic", "Sauce")]
+    const rows = toSectionRows(lines)
+    expect(rows.map((r) => (r.type === "heading" ? `# ${r.text}` : r.line.name))).toEqual([
+      "Pasta",
+      "# Sauce",
+      "Tomatoes",
+      "Garlic",
+    ])
+    expect(fromSectionRows(rows)).toEqual(lines)
+  })
+
+  it("gives lines the heading above them after a move", () => {
+    const rows = toSectionRows([line("Pasta", ""), line("Tomatoes", "Sauce")])
+    // Move Pasta below the heading.
+    const moved = moveItem(rows, 0, 1)
+    expect(fromSectionRows(moved).map((l) => [l.name, l.section])).toEqual([
+      ["Pasta", "Sauce"],
+      ["Tomatoes", "Sauce"],
+    ])
+  })
+
+  it("moveItem ignores moves past either end", () => {
+    expect(moveItem([1, 2, 3], 0, -1)).toEqual([1, 2, 3])
+    expect(moveItem([1, 2, 3], 2, 1)).toEqual([1, 2, 3])
+    expect(moveItem([1, 2, 3], 1, 1)).toEqual([1, 3, 2])
+  })
+})
+
+describe("sameRecipeForm", () => {
+  it("ignores blank lines but not real changes", () => {
+    const base = form()
+    expect(
+      sameRecipeForm(base, { ...base, ingredients: [emptyIngredient()], steps: [emptyStep()] }),
+    ).toBe(true)
+    expect(sameRecipeForm(base, { ...base, title: "Jam" })).toBe(false)
   })
 })
