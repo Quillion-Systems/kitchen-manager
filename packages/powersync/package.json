@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@kitchen-manager/validation": "workspace:*",
     "@powersync/common": "^2.0.0"
   },
   "peerDependencies": {

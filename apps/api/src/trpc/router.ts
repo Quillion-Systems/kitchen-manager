@@ -10,6 +10,7 @@ import { productConversionsRouter } from "./routers/product-conversions"
 import { productTagsRouter } from "./routers/product-tags"
 import { productUnitsRouter } from "./routers/product-units"
 import { productsRouter } from "./routers/products"
+import { recipesRouter, recipeTagsRouter } from "./routers/recipes"
 import { unitsRouter } from "./routers/units"
 
 export const appRouter = router({
@@ -24,6 +25,8 @@ export const appRouter = router({
   productTags: productTagsRouter,
   productUnits: productUnitsRouter,
   products: productsRouter,
+  recipes: recipesRouter,
+  recipeTags: recipeTagsRouter,
   units: unitsRouter,
 })
 

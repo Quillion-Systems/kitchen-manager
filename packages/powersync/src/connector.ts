@@ -53,6 +53,40 @@ function productFields(data: Record<string, unknown>) {
   }
 }
 
+// Recipe rows: columns missing from the op stay undefined ("leave unchanged").
+const optionalText = (value: unknown) =>
+  value === undefined ? undefined : value === null ? null : String(value)
+const optionalNumber = (value: unknown) =>
+  value === undefined ? undefined : value === null || value === "" ? null : Number(value)
+
+function recipeFields(data: Record<string, unknown>) {
+  return {
+    description: optionalText(data.description),
+    servings: optionalNumber(data.servings),
+    prepMinutes: optionalNumber(data.prep_minutes),
+    cookMinutes: optionalNumber(data.cook_minutes),
+    notes: optionalText(data.notes),
+    imageUrl: optionalText(data.image_url),
+    sourceUrl: optionalText(data.source_url),
+    yieldsProductId: optionalText(data.yields_product_id),
+    yieldAmount: optionalNumber(data.yield_amount),
+    yieldUnitId: optionalText(data.yield_unit_id),
+  }
+}
+
+function ingredientFields(data: Record<string, unknown>) {
+  return {
+    productId: optionalText(data.product_id),
+    name: optionalText(data.name),
+    amount: optionalNumber(data.amount),
+    unitId: optionalText(data.unit_id),
+    unitText: optionalText(data.unit_text),
+    note: optionalText(data.note),
+    section: optionalText(data.section),
+    position: optionalNumber(data.position) ?? undefined,
+  }
+}
+
 // Map a local inventory row's optional columns to API fields. Columns missing
 // from the op stay undefined ("leave unchanged"); empty values become null.
 function inventoryFields(data: Record<string, unknown>) {
@@ -190,21 +224,22 @@ export function createConnector(
             continue
           }
 
-          if (op.table === "product_tag") {
+          if (op.table === "product_tag" || op.table === "recipe_tag") {
+            const tags = op.table === "product_tag" ? trpc.productTags : trpc.recipeTags
             switch (op.op) {
               case UpdateType.PUT:
-                await trpc.productTags.create.mutate({ id: op.id, name: String(data.name ?? "") })
+                await tags.create.mutate({ id: op.id, name: String(data.name ?? "") })
                 break
               case UpdateType.PATCH:
                 // A merge (see tags.ts) sets merged_into_id, then deletes the tag.
                 if (typeof data.merged_into_id === "string") {
-                  await trpc.productTags.merge.mutate({ id: op.id, intoId: data.merged_into_id })
+                  await tags.merge.mutate({ id: op.id, intoId: data.merged_into_id })
                 } else if (data.name !== undefined) {
-                  await trpc.productTags.rename.mutate({ id: op.id, name: String(data.name) })
+                  await tags.rename.mutate({ id: op.id, name: String(data.name) })
                 }
                 break
               case UpdateType.DELETE:
-                await trpc.productTags.delete.mutate({ id: op.id })
+                await tags.delete.mutate({ id: op.id })
                 break
             }
             continue
@@ -220,6 +255,89 @@ export function createConnector(
               })
             } else if (op.op === UpdateType.DELETE) {
               await trpc.productTags.unlink.mutate({ id: op.id })
+            }
+            continue
+          }
+
+          if (op.table === "recipe_tag_link") {
+            if (op.op === UpdateType.PUT) {
+              await trpc.recipeTags.link.mutate({
+                id: op.id,
+                recipeId: String(data.recipe_id ?? ""),
+                tagId: String(data.tag_id ?? ""),
+              })
+            } else if (op.op === UpdateType.DELETE) {
+              await trpc.recipeTags.unlink.mutate({ id: op.id })
+            }
+            continue
+          }
+
+          if (op.table === "recipe") {
+            switch (op.op) {
+              case UpdateType.PUT:
+                await trpc.recipes.create.mutate({
+                  id: op.id,
+                  title: String(data.title ?? ""),
+                  ...recipeFields(data),
+                })
+                break
+              case UpdateType.PATCH:
+                await trpc.recipes.update.mutate({
+                  id: op.id,
+                  ...(data.title !== undefined ? { title: String(data.title) } : {}),
+                  ...recipeFields(data),
+                })
+                break
+              case UpdateType.DELETE:
+                await trpc.recipes.delete.mutate({ id: op.id })
+                break
+            }
+            continue
+          }
+
+          if (op.table === "recipe_ingredient") {
+            switch (op.op) {
+              case UpdateType.PUT:
+                await trpc.recipes.ingredients.create.mutate({
+                  id: op.id,
+                  recipeId: String(data.recipe_id ?? ""),
+                  ...ingredientFields(data),
+                })
+                break
+              case UpdateType.PATCH:
+                await trpc.recipes.ingredients.update.mutate({
+                  id: op.id,
+                  ...ingredientFields(data),
+                })
+                break
+              case UpdateType.DELETE:
+                await trpc.recipes.ingredients.delete.mutate({ id: op.id })
+                break
+            }
+            continue
+          }
+
+          if (op.table === "recipe_step") {
+            const step = {
+              text: optionalText(data.text) ?? undefined,
+              section: optionalText(data.section),
+              position: optionalNumber(data.position) ?? undefined,
+            }
+            switch (op.op) {
+              case UpdateType.PUT:
+                await trpc.recipes.steps.create.mutate({
+                  id: op.id,
+                  recipeId: String(data.recipe_id ?? ""),
+                  ...step,
+                  text: step.text ?? "",
+                })
+                break
+              case UpdateType.PATCH:
+                await trpc.recipes.steps.update.mutate({ id: op.id, ...step })
+                break
+              case UpdateType.DELETE:
+                await trpc.recipes.steps.delete.mutate({ id: op.id })
+                break
             }
             continue
           }

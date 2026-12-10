@@ -260,7 +260,7 @@ function TagItem({ tag }: { tag: TagRow }) {
     return (
       <li className="flex items-center justify-between gap-3 rounded-lg border border-red-900/60 px-3 py-2 text-sm">
         <span className="text-neutral-300">
-          Delete "{tag.name}"? It comes off {products(tag.product_count)}.
+          Delete "{tag.name}"? It comes off {products(tag.use_count)}.
         </span>
         <span className="flex shrink-0 gap-3">
           <button
@@ -287,7 +287,7 @@ function TagItem({ tag }: { tag: TagRow }) {
       <li className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 px-3 py-2 text-sm">
         <span>
           <span className="text-neutral-100">{tag.name}</span>
-          <span className="ml-2 text-xs text-neutral-500">{products(tag.product_count)}</span>
+          <span className="ml-2 text-xs text-neutral-500">{products(tag.use_count)}</span>
         </span>
         <span className="flex gap-3">
           <button
@@ -351,8 +351,8 @@ function TagItem({ tag }: { tag: TagRow }) {
                 className="mt-1 accent-sky-500"
               />
               <span>
-                Merge "{tag.name}" into "{clash.name}" instead. Its {products(tag.product_count)}{" "}
-                get the merged tag. This can't be undone.
+                Merge "{tag.name}" into "{clash.name}" instead. Its {products(tag.use_count)} get
+                the merged tag. This can't be undone.
               </span>
             </label>
             {merge ? (

@@ -3,22 +3,22 @@ import {
   addTagName,
   matchesTags,
   type TagLinkRow,
-  tagsByProduct,
+  tagsByItem,
   tagsInUse,
   toggleTag,
 } from "../src/tags"
 
 const links: TagLinkRow[] = [
-  { product_id: "cola", tag_id: "soda", name: "Soda" },
-  { product_id: "cola", tag_id: "drinks", name: "Drinks" },
-  { product_id: "brie", tag_id: "cheese", name: "Cheese" },
-  { product_id: "gone", tag_id: "frozen", name: "Frozen" },
+  { item_id: "cola", tag_id: "soda", name: "Soda" },
+  { item_id: "cola", tag_id: "drinks", name: "Drinks" },
+  { item_id: "brie", tag_id: "cheese", name: "Cheese" },
+  { item_id: "gone", tag_id: "frozen", name: "Frozen" },
 ]
 
 describe("tag filtering", () => {
   it("groups tags by product", () => {
     expect(
-      tagsByProduct(links)
+      tagsByItem(links)
         .get("cola")
         ?.map((t) => t.name),
     ).toEqual(["Soda", "Drinks"])
@@ -33,7 +33,7 @@ describe("tag filtering", () => {
   })
 
   it("matches any picked tag; nothing picked matches everything", () => {
-    const byProduct = tagsByProduct(links)
+    const byProduct = tagsByItem(links)
     const picked = new Set(["soda", "cheese"])
     expect(matchesTags(byProduct.get("cola"), picked)).toBe(true)
     expect(matchesTags(byProduct.get("brie"), picked)).toBe(true)

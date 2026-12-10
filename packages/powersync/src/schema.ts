@@ -141,6 +141,64 @@ const product_tag_link = new Table({
   created_at: column.text,
 })
 
+// A household's recipes. Servings may be empty only when the recipe makes a
+// product (yields_product_id). created_by is set by the server.
+const recipe = new Table({
+  title: column.text,
+  description: column.text,
+  servings: column.integer,
+  prep_minutes: column.integer,
+  cook_minutes: column.integer,
+  notes: column.text,
+  image_url: column.text,
+  source_url: column.text,
+  yields_product_id: column.text,
+  yield_amount: column.real,
+  yield_unit_id: column.text,
+  created_by: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+})
+
+// One line of a recipe: a tracked product (product_id) or a plain name, never
+// both. The unit is a unit row, free text (unit_text, "pinch"), or neither.
+const recipe_ingredient = new Table({
+  recipe_id: column.text,
+  product_id: column.text,
+  name: column.text,
+  amount: column.real,
+  unit_id: column.text,
+  unit_text: column.text,
+  note: column.text,
+  section: column.text,
+  position: column.integer,
+  created_at: column.text,
+  updated_at: column.text,
+})
+
+const recipe_step = new Table({
+  recipe_id: column.text,
+  text: column.text,
+  section: column.text,
+  position: column.integer,
+  created_at: column.text,
+  updated_at: column.text,
+})
+
+// Recipe tags, like product_tag (merged_into_id only uploads a merge).
+const recipe_tag = new Table({
+  name: column.text,
+  merged_into_id: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+})
+
+const recipe_tag_link = new Table({
+  recipe_id: column.text,
+  tag_id: column.text,
+  created_at: column.text,
+})
+
 // The signed-in user's household — a single row. Holds the currency prices use.
 const household = new Table({
   name: column.text,
@@ -159,4 +217,9 @@ export const AppSchema = new Schema({
   product_conversion,
   product_tag,
   product_tag_link,
+  recipe,
+  recipe_ingredient,
+  recipe_step,
+  recipe_tag,
+  recipe_tag_link,
 })
