@@ -82,7 +82,7 @@ export function ProductView({ product, actions, className }: ProductViewProps) {
           <div className="mt-1 flex flex-wrap items-center gap-2">
             {product.isNonFood ? <Badge variant="neutral">Non-food</Badge> : null}
             {product.barcode ? (
-              <span className="font-mono text-xs text-muted-foreground">{product.barcode}</span>
+              <span className="text-xs tabular-nums text-muted-foreground">{product.barcode}</span>
             ) : null}
           </div>
         </div>
@@ -158,12 +158,12 @@ function NutritionFacts({ nutrition }: { nutrition: ProductNutrition }) {
                 className={
                   row.indent
                     ? "pl-4 text-sm text-muted-foreground"
-                    : "text-[15px] font-bold text-foreground"
+                    : "text-sm font-bold text-foreground"
                 }
               >
                 {row.label}
               </span>
-              <span className="font-mono text-sm font-medium text-foreground">
+              <span className="text-sm font-medium tabular-nums text-foreground">
                 {formatAmount(value * scale)} {row.unit}
               </span>
             </li>

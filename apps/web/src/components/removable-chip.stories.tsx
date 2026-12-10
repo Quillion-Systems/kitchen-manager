@@ -34,7 +34,7 @@ export const ActiveFilters: Story = {
           <button
             type="button"
             onClick={() => setFilters([])}
-            className="h-8 text-[13px] font-semibold text-primary underline underline-offset-[3px]"
+            className="h-8 text-xs font-semibold text-primary underline underline-offset-[3px]"
           >
             Clear all
           </button>

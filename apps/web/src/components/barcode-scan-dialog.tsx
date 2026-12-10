@@ -212,7 +212,7 @@ function ConfirmPanel({
           {isNew ? "From Open Food Facts" : "Household catalog"}
         </p>
         <p className="mt-1 text-base font-medium text-neutral-100">{name}</p>
-        <p className="mt-1 font-mono text-xs text-neutral-500">{code}</p>
+        <p className="mt-1 tabular-nums text-xs text-neutral-500">{code}</p>
       </div>
       <div className="flex justify-end gap-2">
         <button
@@ -259,7 +259,7 @@ function ManualPanel({
       </p>
       <div className="rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2">
         <p className="text-xs uppercase tracking-wider text-neutral-500">Barcode</p>
-        <p className="font-mono text-sm text-neutral-200">{code}</p>
+        <p className="tabular-nums text-sm text-neutral-200">{code}</p>
       </div>
       <label htmlFor="scan-manual-name" className="flex flex-col gap-1 text-xs text-neutral-400">
         Product name

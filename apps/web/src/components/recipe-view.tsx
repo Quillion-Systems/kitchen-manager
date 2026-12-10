@@ -86,7 +86,7 @@ export function RecipeView({ recipe, actions, className }: RecipeViewProps) {
         <div className="flex min-w-0 flex-col gap-2">
           <h2 className="text-2xl font-extrabold text-foreground sm:text-3xl">{recipe.title}</h2>
           {recipe.description ? (
-            <p className="text-[15px] leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               {recipe.description}
             </p>
           ) : null}
@@ -172,7 +172,7 @@ function IngredientRow({ ingredient, scale }: { ingredient: RecipeIngredient; sc
   return (
     <li className="flex min-h-[52px] items-center gap-3 border-t border-border px-3 py-2 first:border-t-0 sm:px-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-[15px] text-foreground">
+        <span className="text-sm text-foreground">
           <span className="font-bold">{ingredient.name}</span>
           {ingredient.note ? (
             <span className="text-muted-foreground">, {ingredient.note}</span>
@@ -185,7 +185,7 @@ function IngredientRow({ ingredient, scale }: { ingredient: RecipeIngredient; sc
         ) : null}
       </div>
       {amount ? (
-        <span className="shrink-0 text-right font-mono text-sm font-medium text-foreground">
+        <span className="shrink-0 text-right text-sm font-medium tabular-nums text-foreground">
           {amount}
         </span>
       ) : null}

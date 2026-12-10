@@ -84,7 +84,7 @@ export function Radio<T extends string = string>({
             <span className="flex flex-col gap-0.5">
               <span className="text-base font-semibold leading-tight">{option.label}</span>
               {option.note ? (
-                <span className="text-[13px] text-muted-foreground">{option.note}</span>
+                <span className="text-xs text-muted-foreground">{option.note}</span>
               ) : null}
             </span>
           </button>
