@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from "react"
 import { Badge } from "./badge"
+import { EmptyState } from "./empty-state"
+import { FactTile } from "./fact-tile"
 import { SegmentedControl } from "./segmented-control"
 
 // Single-product detail card: name, brand + tags, shelf life, and a nutrition
@@ -92,9 +94,7 @@ export function ProductView({ product, actions, className }: ProductViewProps) {
       {product.isNonFood ? null : hasNutrition && nutrition ? (
         <NutritionFacts nutrition={nutrition} />
       ) : (
-        <p className="rounded-2xl border border-dashed border-input px-6 py-8 text-center text-sm text-muted-foreground">
-          No nutrition facts recorded for this product.
-        </p>
+        <EmptyState>No nutrition facts recorded for this product.</EmptyState>
       )}
     </article>
   )
@@ -104,18 +104,11 @@ function ShelfLife({ days, openedDays }: { days?: number | null; openedDays?: nu
   if (days == null && openedDays == null) return null
   return (
     <dl className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
-      {days != null ? <Fact label="Lasts" value={formatDays(days)} /> : null}
-      {openedDays != null ? <Fact label="After opening" value={formatDays(openedDays)} /> : null}
+      {days != null ? <FactTile label="Lasts" value={formatDays(days)} /> : null}
+      {openedDays != null ? (
+        <FactTile label="After opening" value={formatDays(openedDays)} />
+      ) : null}
     </dl>
-  )
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-2xl bg-input-background px-4 py-3">
-      <dt className="text-2xs font-normal uppercase tracking-[0.06em] text-forest-700">{label}</dt>
-      <dd className="text-[15px] font-bold text-foreground">{value}</dd>
-    </div>
   )
 }
 
