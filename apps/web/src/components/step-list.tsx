@@ -23,9 +23,7 @@ export function StepList({ steps, className }: StepListProps) {
           >
             {index + 1}
           </span>
-          <div className="min-w-0 pt-1 text-[15px] leading-relaxed text-foreground">
-            {step.content}
-          </div>
+          <div className="min-w-0 pt-1 text-sm leading-relaxed text-foreground">{step.content}</div>
         </li>
       ))}
     </ol>

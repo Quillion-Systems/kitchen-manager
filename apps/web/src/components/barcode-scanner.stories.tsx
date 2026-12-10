@@ -29,7 +29,7 @@ export const Default: Story = {
         <BarcodeScanner onDetect={(code) => setLast({ code, at: Date.now() })} />
         <div className="rounded-xl border border-border bg-input-background p-4 text-sm">
           <p className="text-xs uppercase tracking-wider text-muted-foreground">Last scan</p>
-          <p className="mt-1 font-mono text-foreground">
+          <p className="mt-1 tabular-nums text-foreground">
             {last ? last.code : "— point camera at a barcode —"}
           </p>
         </div>
@@ -53,7 +53,7 @@ export const QrOnly: Story = {
         />
         <div className="rounded-xl border border-border bg-input-background p-4 text-sm">
           <p className="text-xs uppercase tracking-wider text-muted-foreground">Last QR</p>
-          <p className="mt-1 font-mono text-foreground">{last ?? "— scan a QR code —"}</p>
+          <p className="mt-1 tabular-nums text-foreground">{last ?? "— scan a QR code —"}</p>
         </div>
       </div>
     )

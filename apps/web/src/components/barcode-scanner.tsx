@@ -132,7 +132,7 @@ export function BarcodeScanner({
           </div>
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-foreground px-3.5 py-2 text-[13px] text-background"
+            className="pointer-events-none absolute bottom-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-foreground px-3.5 py-2 text-xs text-background"
           >
             Line up the barcode in the frame
           </span>

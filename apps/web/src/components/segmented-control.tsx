@@ -68,7 +68,7 @@ export function SegmentedControl<T extends string = string>({
   const trackClass = isDark ? "bg-foreground" : "bg-muted"
   const trackHeight = isDark ? "h-12" : "h-13"
   const segmentHeight = isDark ? "h-10" : "h-11"
-  const segmentText = isDark ? "text-sm" : "text-[15px]"
+  const segmentText = "text-sm"
   const indicatorClass = isDark
     ? "bg-accent"
     : "bg-primary shadow-[0_4px_10px_-4px_rgba(19,36,26,0.4)]"

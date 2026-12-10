@@ -172,7 +172,7 @@ export function ShoppingListRow({
         className="min-w-0 flex-1"
       >
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className={`truncate text-[15px] font-bold ${nameClasses}`}>{item.name}</span>
+          <span className={`truncate text-sm font-bold ${nameClasses}`}>{item.name}</span>
           {item.tag && !item.checked ? (
             <Badge variant={item.tag.tone} dot={item.tag.tone !== "soft"}>
               {item.tag.label}
@@ -181,14 +181,14 @@ export function ShoppingListRow({
           {/* Phones: the quantity sits under the name, so long tags can't
               collide with it. From sm up it moves to the right-hand column. */}
           {item.qty ? (
-            <span className={`basis-full font-mono text-sm font-medium sm:hidden ${qtyColor}`}>
+            <span className={`basis-full text-sm font-medium tabular-nums sm:hidden ${qtyColor}`}>
               {item.qty}
             </span>
           ) : null}
         </span>
       </Checkbox>
       {item.qty ? (
-        <span className={`hidden shrink-0 font-mono text-sm font-medium sm:inline ${qtyColor}`}>
+        <span className={`hidden shrink-0 text-sm font-medium tabular-nums sm:inline ${qtyColor}`}>
           {item.qty}
         </span>
       ) : null}
@@ -239,7 +239,7 @@ function AddItemField({ onAdd }: { onAdd: (name: string) => void }) {
 function EmptyState() {
   return (
     <div className="flex flex-col items-center gap-1 rounded-2xl border border-dashed border-input px-6 py-10 text-center">
-      <p className="font-serif text-2xl text-foreground">Nothing on the list</p>
+      <p className="text-2xl font-extrabold text-foreground">Nothing on the list</p>
       <p className="text-sm text-muted-foreground">
         Add items above, or send ingredients here from a recipe.
       </p>

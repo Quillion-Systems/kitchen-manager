@@ -73,13 +73,15 @@ export function PantryTableRow({ row, divider = true }: { row: PantryRow; divide
     >
       <div className={`flex items-center gap-3 ${COL.item}`}>
         <InitialTile>{row.initial}</InitialTile>
-        <span className="truncate text-[15px] font-bold text-foreground">{row.name}</span>
+        <span className="truncate text-sm font-bold text-foreground">{row.name}</span>
       </div>
       <div className={`truncate text-sm text-muted-foreground ${COL.location}`}>{row.location}</div>
-      <div className={`truncate font-mono text-sm font-medium text-foreground ${COL.qty}`}>
+      <div className={`truncate text-sm font-medium tabular-nums text-foreground ${COL.qty}`}>
         {row.qty}
       </div>
-      <div className={`truncate text-sm text-foreground ${COL.expires}`}>{row.expires}</div>
+      <div className={`truncate text-sm tabular-nums text-foreground ${COL.expires}`}>
+        {row.expires}
+      </div>
       <div className={COL.status}>
         <Badge variant={row.status.tone} dot>
           {row.status.label}
@@ -112,7 +114,7 @@ function HeaderCell({ className, children }: { className: string; children: Reac
 
 function InitialTile({ children }: { children: ReactNode }) {
   return (
-    <div className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-forest-200 text-[13px] font-bold text-primary">
+    <div className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-forest-200 text-xs font-bold text-primary">
       {children}
     </div>
   )

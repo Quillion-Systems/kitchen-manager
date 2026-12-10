@@ -233,7 +233,7 @@ function Avatar({ name, src }: { name: string; src?: string }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-soft font-serif text-3xl text-soft-foreground"
+      className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-soft text-3xl font-extrabold text-soft-foreground"
     >
       {src ? <img src={src} alt="" className="size-full object-cover" /> : initials(name)}
     </span>

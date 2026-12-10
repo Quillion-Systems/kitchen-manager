@@ -22,7 +22,7 @@ export function FactTile({ label, value, icon, action, className, ...rest }: Fac
         <dt className="text-2xs font-normal uppercase tracking-[0.06em] text-forest-700">
           {label}
         </dt>
-        <dd className="flex items-center gap-1.5 text-[15px] font-bold text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground">
+        <dd className="flex items-center gap-1.5 text-sm font-bold tabular-nums text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground">
           {icon}
           {value}
         </dd>

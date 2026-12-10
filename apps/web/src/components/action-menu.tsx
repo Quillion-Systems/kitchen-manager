@@ -122,7 +122,7 @@ export function ActionMenu({ label, items, className }: ActionMenuProps) {
                     moveFocus(idx, -1)
                   }
                 }}
-                className={`flex h-11 w-full items-center rounded-[14px] px-3 text-left text-[15px] outline-none transition-colors hover:bg-primary focus-visible:bg-primary disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`flex h-11 w-full items-center rounded-[14px] px-3 text-left text-sm outline-none transition-colors hover:bg-primary focus-visible:bg-primary disabled:cursor-not-allowed disabled:opacity-50 ${
                   item.destructive ? "text-rust-400" : "text-background"
                 }`}
               >

@@ -27,7 +27,7 @@ const labelVariants = cva("text-2xs font-normal uppercase tracking-[0.06em]", {
   defaultVariants: { tone: "dark" },
 })
 
-const valueVariants = cva("text-4xl font-extrabold leading-[1.1] tracking-[-0.03em]", {
+const valueVariants = cva("text-4xl font-extrabold leading-[1.1] tracking-[-0.03em] tabular-nums", {
   variants: {
     tone: {
       dark: "text-accent",
@@ -38,18 +38,21 @@ const valueVariants = cva("text-4xl font-extrabold leading-[1.1] tracking-[-0.03
   defaultVariants: { tone: "dark" },
 })
 
-const chipVariants = cva("inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold", {
-  variants: {
-    tone: {
-      dark: "bg-accent text-foreground",
-      light: "bg-soft text-primary",
-      accent: "bg-primary text-accent",
+const chipVariants = cva(
+  "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums",
+  {
+    variants: {
+      tone: {
+        dark: "bg-accent text-foreground",
+        light: "bg-soft text-primary",
+        accent: "bg-primary text-accent",
+      },
     },
+    defaultVariants: { tone: "dark" },
   },
-  defaultVariants: { tone: "dark" },
-})
+)
 
-const captionVariants = cva("text-[13px] font-normal leading-[1.35]", {
+const captionVariants = cva("text-xs font-normal leading-[1.35]", {
   variants: {
     tone: {
       dark: "text-forest-200",

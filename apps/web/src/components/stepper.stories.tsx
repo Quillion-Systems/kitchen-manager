@@ -6,7 +6,7 @@ function Interactive({ initial, min, max }: { initial: number; min?: number; max
   const [value, setValue] = useState(initial)
   return (
     <div className="flex items-center gap-3">
-      <span className="w-8 text-center text-[15px] font-bold text-foreground">{value}</span>
+      <span className="w-8 text-center text-sm font-bold text-foreground">{value}</span>
       <Stepper
         value={value}
         onChange={setValue}
