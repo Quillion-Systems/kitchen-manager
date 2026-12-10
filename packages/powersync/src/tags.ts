@@ -1,54 +1,71 @@
 import type { AbstractPowerSyncDatabase } from "@powersync/common"
 
-// Product tags ("Soda", "Cheese"), shared by the web and mobile screens:
-// tagging products, filtering lists by tag, and renaming, merging and deleting
-// tags in Settings.
+// Tags for products ("Soda", "Cheese") and for recipes ("Dinner", "Vegan"),
+// shared by the web and mobile screens: tagging, filtering lists by tag, and
+// renaming, merging and deleting tags in Settings. The two kinds live in
+// separate tables with the same shape; `kind` picks which.
 
 type Db = Pick<AbstractPowerSyncDatabase, "execute" | "get" | "getAll" | "getOptional">
+
+export type TagKind = "product" | "recipe"
+
+const TABLES = {
+  product: { tag: "product_tag", link: "product_tag_link", item: "product", fk: "product_id" },
+  recipe: { tag: "recipe_tag", link: "recipe_tag_link", item: "recipe", fk: "recipe_id" },
+} as const
 
 export const TAG_NAME_MAX = 50
 
 export type Tag = { id: string; name: string }
 
-// Every tag, with how many products have it.
-export type TagRow = Tag & { product_count: number }
-export const TAGS_QUERY = `
-  SELECT t.id, t.name,
-    (SELECT count(*) FROM product_tag_link l JOIN product p ON p.id = l.product_id
-     WHERE l.tag_id = t.id) AS product_count
-  FROM product_tag t
-  ORDER BY lower(t.name)`
+// How many live products (or recipes) have tag `t`.
+const useCount = (kind: TagKind) => {
+  const { link, item, fk } = TABLES[kind]
+  return `(SELECT count(*) FROM ${link} l JOIN ${item} x ON x.id = l.${fk} WHERE l.tag_id = t.id)`
+}
 
-// Every tagging, for showing and filtering by tags.
-export type TagLinkRow = { product_id: string; tag_id: string; name: string }
-export const TAG_LINKS_QUERY = `
-  SELECT l.product_id, l.tag_id, t.name
-  FROM product_tag_link l JOIN product_tag t ON t.id = l.tag_id
+// Every tag, with how many products (or recipes) have it.
+export type TagRow = Tag & { use_count: number }
+const tagsQuery = (kind: TagKind) => `
+  SELECT t.id, t.name, ${useCount(kind)} AS use_count
+  FROM ${TABLES[kind].tag} t
   ORDER BY lower(t.name)`
+export const TAGS_QUERY = tagsQuery("product")
+export const RECIPE_TAGS_QUERY = tagsQuery("recipe")
 
-// A product's tags, alphabetical, from TAG_LINKS_QUERY rows.
-export function tagsByProduct(links: TagLinkRow[]): Map<string, Tag[]> {
-  const byProduct = new Map<string, Tag[]>()
+// Every tagging, for showing and filtering by tags. `item_id` is the product
+// (or recipe).
+export type TagLinkRow = { item_id: string; tag_id: string; name: string }
+const tagLinksQuery = (kind: TagKind) => `
+  SELECT l.${TABLES[kind].fk} AS item_id, l.tag_id, t.name
+  FROM ${TABLES[kind].link} l JOIN ${TABLES[kind].tag} t ON t.id = l.tag_id
+  ORDER BY lower(t.name)`
+export const TAG_LINKS_QUERY = tagLinksQuery("product")
+export const RECIPE_TAG_LINKS_QUERY = tagLinksQuery("recipe")
+
+// Each product's (or recipe's) tags, alphabetical, from tag link rows.
+export function tagsByItem(links: TagLinkRow[]): Map<string, Tag[]> {
+  const byItem = new Map<string, Tag[]>()
   for (const link of links) {
-    byProduct.set(link.product_id, [
-      ...(byProduct.get(link.product_id) ?? []),
+    byItem.set(link.item_id, [
+      ...(byItem.get(link.item_id) ?? []),
       { id: link.tag_id, name: link.name },
     ])
   }
-  return byProduct
+  return byItem
 }
 
-// The tags worth offering as filters: those on at least one of these products.
-export function tagsInUse(links: TagLinkRow[], productIds: Iterable<string>): Tag[] {
-  const wanted = new Set(productIds)
+// The tags worth offering as filters: those on at least one of these items.
+export function tagsInUse(links: TagLinkRow[], itemIds: Iterable<string>): Tag[] {
+  const wanted = new Set(itemIds)
   const seen = new Map<string, Tag>()
   for (const link of links) {
-    if (wanted.has(link.product_id)) seen.set(link.tag_id, { id: link.tag_id, name: link.name })
+    if (wanted.has(link.item_id)) seen.set(link.tag_id, { id: link.tag_id, name: link.name })
   }
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-// Whether a product passes the filter: no tags picked, or it has any of them.
+// Whether an item passes the filter: no tags picked, or it has any of them.
 export function matchesTags(tags: Tag[] | undefined, selected: ReadonlySet<string>): boolean {
   if (selected.size === 0) return true
   return Boolean(tags?.some((tag) => selected.has(tag.id)))
@@ -83,45 +100,52 @@ export function addTagName(names: string[], raw: string): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// Tagging a product
+// Tagging a product or recipe
 
 // The tag with this name, case-insensitive, creating it if needed.
-async function tagIdFor(db: Db, name: string, now: string): Promise<string> {
+async function tagIdFor(db: Db, kind: TagKind, name: string, now: string): Promise<string> {
+  const { tag } = TABLES[kind]
   const existing = await db.getOptional<{ id: string }>(
-    "SELECT id FROM product_tag WHERE lower(name) = lower(?)",
+    `SELECT id FROM ${tag} WHERE lower(name) = lower(?)`,
     [name],
   )
   if (existing) return existing.id
   const { id } = await db.get<{ id: string }>("SELECT uuid() AS id")
-  await db.execute(
-    "INSERT INTO product_tag (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)",
-    [id, name, now, now],
-  )
+  await db.execute(`INSERT INTO ${tag} (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`, [
+    id,
+    name,
+    now,
+    now,
+  ])
   return id
 }
 
-// Sets a product's tags to exactly these names, creating any new tags. Call it
-// inside the transaction that saves the product. Names are trimmed and
-// checked by the caller (see tagNameProblem).
-export async function setProductTags(db: Db, productId: string, names: string[]) {
+// Sets an item's tags to exactly these names, creating any new tags. Call it
+// inside the transaction that saves the item. Names are trimmed and checked by
+// the caller (see tagNameProblem).
+export async function setTags(db: Db, kind: TagKind, itemId: string, names: string[]) {
+  const { link, fk } = TABLES[kind]
   const now = new Date().toISOString()
   const wanted = new Set<string>()
-  for (const name of names) wanted.add(await tagIdFor(db, name, now))
+  for (const name of names) wanted.add(await tagIdFor(db, kind, name, now))
   const current = await db.getAll<{ id: string; tag_id: string }>(
-    "SELECT id, tag_id FROM product_tag_link WHERE product_id = ?",
-    [productId],
+    `SELECT id, tag_id FROM ${link} WHERE ${fk} = ?`,
+    [itemId],
   )
-  for (const link of current) {
-    if (wanted.has(link.tag_id)) wanted.delete(link.tag_id)
-    else await db.execute("DELETE FROM product_tag_link WHERE id = ?", [link.id])
+  for (const row of current) {
+    if (wanted.has(row.tag_id)) wanted.delete(row.tag_id)
+    else await db.execute(`DELETE FROM ${link} WHERE id = ?`, [row.id])
   }
   for (const tagId of wanted) {
     await db.execute(
-      "INSERT INTO product_tag_link (id, product_id, tag_id, created_at) VALUES (uuid(), ?, ?, ?)",
-      [productId, tagId, now],
+      `INSERT INTO ${link} (id, ${fk}, tag_id, created_at) VALUES (uuid(), ?, ?, ?)`,
+      [itemId, tagId, now],
     )
   }
 }
+
+export const setProductTags = (db: Db, productId: string, names: string[]) =>
+  setTags(db, "product", productId, names)
 
 // ---------------------------------------------------------------------------
 // Managing tags (Settings)
@@ -136,15 +160,14 @@ export async function renameTag(
   db: AbstractPowerSyncDatabase,
   id: string,
   rawName: string,
+  kind: TagKind = "product",
 ): Promise<RenameResult> {
   const name = rawName.trim()
   const problem = tagNameProblem(name)
   if (problem) return { problem }
   const clash = await db.getOptional<TagRow>(
-    `SELECT t.id, t.name,
-       (SELECT count(*) FROM product_tag_link l JOIN product p ON p.id = l.product_id
-        WHERE l.tag_id = t.id) AS product_count
-     FROM product_tag t WHERE lower(t.name) = lower(?) AND t.id != ?`,
+    `SELECT t.id, t.name, ${useCount(kind)} AS use_count
+     FROM ${TABLES[kind].tag} t WHERE lower(t.name) = lower(?) AND t.id != ?`,
     [name, id],
   )
   if (clash) {
@@ -153,7 +176,7 @@ export async function renameTag(
       clash,
     }
   }
-  await db.execute("UPDATE product_tag SET name = ?, updated_at = ? WHERE id = ?", [
+  await db.execute(`UPDATE ${TABLES[kind].tag} SET name = ?, updated_at = ? WHERE id = ?`, [
     name,
     new Date().toISOString(),
     id,
@@ -162,46 +185,48 @@ export async function renameTag(
 }
 
 // Merges tag `fromId` into `intoId` and names the result `name` (either tag's
-// name). Every product with `fromId` gets `intoId` instead; one with both keeps
-// one. Can't be undone. The server gets the merge as merged_into_id (see the
+// name). Every product (or recipe) with `fromId` gets `intoId` instead; one
+// with both keeps one. Can't be undone. The server gets the merge as merged_into_id (see the
 // connector), and moves any tagging another device uploads for `fromId` later.
 export async function mergeTags(
   db: AbstractPowerSyncDatabase,
   fromId: string,
   intoId: string,
   rawName: string,
+  kind: TagKind = "product",
 ): Promise<string | null> {
+  const { tag, link, fk } = TABLES[kind]
   const name = rawName.trim()
   const problem = tagNameProblem(name)
   if (problem) return problem
   if (fromId === intoId) return "Choose two different tags."
   const now = new Date().toISOString()
   await db.writeTransaction(async (tx) => {
-    const links = await tx.getAll<{ id: string; product_id: string }>(
-      "SELECT id, product_id FROM product_tag_link WHERE tag_id = ?",
+    const links = await tx.getAll<{ id: string; item_id: string }>(
+      `SELECT id, ${fk} AS item_id FROM ${link} WHERE tag_id = ?`,
       [fromId],
     )
-    for (const link of links) {
-      const both = await tx.getOptional(
-        "SELECT id FROM product_tag_link WHERE product_id = ? AND tag_id = ?",
-        [link.product_id, intoId],
-      )
+    for (const row of links) {
+      const both = await tx.getOptional(`SELECT id FROM ${link} WHERE ${fk} = ? AND tag_id = ?`, [
+        row.item_id,
+        intoId,
+      ])
       if (!both) {
         await tx.execute(
-          "INSERT INTO product_tag_link (id, product_id, tag_id, created_at) VALUES (uuid(), ?, ?, ?)",
-          [link.product_id, intoId, now],
+          `INSERT INTO ${link} (id, ${fk}, tag_id, created_at) VALUES (uuid(), ?, ?, ?)`,
+          [row.item_id, intoId, now],
         )
       }
-      await tx.execute("DELETE FROM product_tag_link WHERE id = ?", [link.id])
+      await tx.execute(`DELETE FROM ${link} WHERE id = ?`, [row.id])
     }
-    await tx.execute("UPDATE product_tag SET merged_into_id = ?, updated_at = ? WHERE id = ?", [
+    await tx.execute(`UPDATE ${tag} SET merged_into_id = ?, updated_at = ? WHERE id = ?`, [
       intoId,
       now,
       fromId,
     ])
-    await tx.execute("DELETE FROM product_tag WHERE id = ?", [fromId])
+    await tx.execute(`DELETE FROM ${tag} WHERE id = ?`, [fromId])
     // After the other tag is gone, so the name is free on the server too.
-    await tx.execute("UPDATE product_tag SET name = ?, updated_at = ? WHERE id = ? AND name != ?", [
+    await tx.execute(`UPDATE ${tag} SET name = ?, updated_at = ? WHERE id = ? AND name != ?`, [
       name,
       now,
       intoId,
@@ -211,10 +236,14 @@ export async function mergeTags(
   return null
 }
 
-// Deletes the tag and takes it off every product.
-export async function deleteTag(db: AbstractPowerSyncDatabase, id: string) {
+// Deletes the tag and takes it off every product (or recipe).
+export async function deleteTag(
+  db: AbstractPowerSyncDatabase,
+  id: string,
+  kind: TagKind = "product",
+) {
   await db.writeTransaction(async (tx) => {
-    await tx.execute("DELETE FROM product_tag_link WHERE tag_id = ?", [id])
-    await tx.execute("DELETE FROM product_tag WHERE id = ?", [id])
+    await tx.execute(`DELETE FROM ${TABLES[kind].link} WHERE tag_id = ?`, [id])
+    await tx.execute(`DELETE FROM ${TABLES[kind].tag} WHERE id = ?`, [id])
   })
 }

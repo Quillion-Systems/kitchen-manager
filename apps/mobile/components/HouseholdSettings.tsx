@@ -257,7 +257,7 @@ function TagItem({ tag }: { tag: TagRow }) {
     return (
       <View style={[styles.item, styles.itemDanger]}>
         <Text style={[styles.text, { flex: 1 }]}>
-          Delete "{tag.name}"? It comes off {products(tag.product_count)}.
+          Delete "{tag.name}"? It comes off {products(tag.use_count)}.
         </Text>
         <View style={styles.itemActions}>
           <Pressable onPress={() => deleteTag(db, tag.id)} hitSlop={8} accessibilityRole="button">
@@ -275,7 +275,7 @@ function TagItem({ tag }: { tag: TagRow }) {
     return (
       <View style={styles.item}>
         <Text style={styles.text}>
-          {tag.name} <Text style={styles.hint}>{products(tag.product_count)}</Text>
+          {tag.name} <Text style={styles.hint}>{products(tag.use_count)}</Text>
         </Text>
         <View style={styles.itemActions}>
           <Pressable
@@ -343,8 +343,8 @@ function TagItem({ tag }: { tag: TagRow }) {
           >
             <Text style={styles.text}>{merge ? "☑" : "☐"}</Text>
             <Text style={[styles.text, { flex: 1 }]}>
-              Merge "{tag.name}" into "{clash.name}" instead. Its {products(tag.product_count)} get
-              the merged tag. This can't be undone.
+              Merge "{tag.name}" into "{clash.name}" instead. Its {products(tag.use_count)} get the
+              merged tag. This can't be undone.
             </Text>
           </Pressable>
           {merge ? (

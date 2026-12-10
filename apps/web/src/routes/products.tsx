@@ -6,7 +6,7 @@ import {
   TAG_LINKS_QUERY,
   type Tag,
   type TagLinkRow,
-  tagsByProduct,
+  tagsByItem,
   tagsInUse,
   toggleTag,
   toProductForm,
@@ -81,7 +81,7 @@ function ProductList() {
   // Tag ids to filter by; forgotten when leaving the page.
   const [filter, setFilter] = useState<ReadonlySet<string>>(new Set())
 
-  const tagsOf = tagsByProduct(links)
+  const tagsOf = tagsByItem(links)
   const filterTags = tagsInUse(
     links,
     products.map((p) => p.id),

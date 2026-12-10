@@ -25,7 +25,7 @@ import {
   sortInventory,
   TAG_LINKS_QUERY,
   type TagLinkRow,
-  tagsByProduct,
+  tagsByItem,
   tagsInUse,
   toggleTag,
   toInventoryForm,
@@ -122,7 +122,7 @@ function InventoryList({ userId }: { userId: string }) {
   // Filtering by the product's tags; forgotten when leaving the page.
   const { data: links } = usePowerSyncQuery<TagLinkRow>(TAG_LINKS_QUERY)
   const [filter, setFilter] = useState<ReadonlySet<string>>(new Set())
-  const tagsOf = tagsByProduct(links)
+  const tagsOf = tagsByItem(links)
   const filterTags = tagsInUse(
     links,
     listed.map((item) => item.row.product_id),

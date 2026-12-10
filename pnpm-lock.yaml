@@ -407,6 +407,9 @@ importers:
 
   packages/powersync:
     dependencies:
+      '@kitchen-manager/validation':
+        specifier: workspace:*
+        version: link:../validation
       '@powersync/common':
         specifier: ^2.0.0
         version: 2.0.0

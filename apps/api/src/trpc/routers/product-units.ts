@@ -6,6 +6,7 @@ import { product } from "../../db/product"
 import { unit } from "../../db/unit"
 import { newProductUnitSchema, renameProductUnitSchema, unitIdSchema } from "../../domain"
 import { householdProcedure, router } from "../init"
+import { detachDeletedUnit } from "./recipes"
 
 // Postgres unique_violation (name unique per product, case-insensitive) and
 // foreign_key_violation (a named unit still used by inventory). Drizzle wraps
@@ -75,7 +76,8 @@ export const productUnitsRouter = router({
   }),
 
   // Deletes the unit and its conversions. Refused while inventory, its
-  // history (soft-deleted rows included), or nutrition facts still use it. Deleting a
+  // history (soft-deleted rows included), or nutrition facts still use it;
+  // recipes don't block it. Deleting a
   // missing row succeeds, so a retried upload doesn't error.
   delete: householdProcedure.input(unitIdSchema).mutation(async ({ ctx, input }) => {
     const [inUse] = await ctx.db
@@ -101,8 +103,10 @@ export const productUnitsRouter = router({
     if (inNutrition) {
       throw new TRPCError({ code: "CONFLICT", message: "Nutrition facts are per this unit" })
     }
-    await ctx.db
-      .delete(unit)
-      .where(and(eq(unit.id, input.id), eq(unit.householdId, ctx.householdId)))
+    // Recipes keep the unit's name as text.
+    await ctx.db.transaction(async (tx) => {
+      await detachDeletedUnit(tx, ctx.householdId, input.id)
+      await tx.delete(unit).where(and(eq(unit.id, input.id), eq(unit.householdId, ctx.householdId)))
+    })
   }),
 })

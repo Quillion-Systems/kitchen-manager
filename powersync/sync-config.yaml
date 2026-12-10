@@ -66,3 +66,23 @@ streams:
   product_tag_link:
     auto_subscribe: true
     query: SELECT * FROM product_tag_link WHERE household_id = auth.parameter('household_id')
+
+  # Recipes. Deleted ones are soft-deleted, so they drop out of this query and
+  # off every device. Their ingredients, steps and tag links stay synced (they
+  # are small) but every query goes through a live recipe, so they don't show.
+  recipe:
+    auto_subscribe: true
+    query: SELECT * FROM recipe WHERE household_id = auth.parameter('household_id') AND deleted_at IS NULL
+  recipe_ingredient:
+    auto_subscribe: true
+    query: SELECT * FROM recipe_ingredient WHERE household_id = auth.parameter('household_id')
+  recipe_step:
+    auto_subscribe: true
+    query: SELECT * FROM recipe_step WHERE household_id = auth.parameter('household_id')
+  # Recipe tags ("Dinner", "Vegan"), like product tags.
+  recipe_tag:
+    auto_subscribe: true
+    query: SELECT id, name, created_at, updated_at FROM recipe_tag WHERE household_id = auth.parameter('household_id') AND deleted_at IS NULL
+  recipe_tag_link:
+    auto_subscribe: true
+    query: SELECT * FROM recipe_tag_link WHERE household_id = auth.parameter('household_id')

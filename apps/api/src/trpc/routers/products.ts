@@ -17,6 +17,7 @@ import {
 import { lookupBarcodeOnOFF, type OffLookupHit } from "../../openFoodFacts"
 import type { Context } from "../context"
 import { householdProcedure, router } from "../init"
+import { detachDeletedProduct } from "./recipes"
 
 // Map a DB row to the wire/domain Product: drop the DB-only `householdId`, and
 // convert timestamptz Dates to ISO strings so the shape matches
@@ -348,18 +349,23 @@ export const productsRouter = router({
 
   // Soft delete: stamp deletedAt, don't remove the row. The unique index is
   // partial (WHERE deleted_at IS NULL), so this frees the name for reuse.
+  // Recipes using it are detached in the same transaction (see recipes.ts).
   softDelete: householdProcedure.input(productIdSchema).mutation(async ({ ctx, input }) => {
-    const [row] = await ctx.db
-      .update(product)
-      .set({ deletedAt: new Date() })
-      .where(
-        and(
-          eq(product.id, input.id),
-          eq(product.householdId, ctx.householdId),
-          isNull(product.deletedAt),
-        ),
-      )
-      .returning()
+    const row = await ctx.db.transaction(async (tx) => {
+      const [deleted] = await tx
+        .update(product)
+        .set({ deletedAt: new Date() })
+        .where(
+          and(
+            eq(product.id, input.id),
+            eq(product.householdId, ctx.householdId),
+            isNull(product.deletedAt),
+          ),
+        )
+        .returning()
+      if (deleted) await detachDeletedProduct(tx, ctx.householdId, deleted.id, deleted.name)
+      return deleted
+    })
     if (!row) throw new TRPCError({ code: "NOT_FOUND" })
     return toProduct(row)
   }),
