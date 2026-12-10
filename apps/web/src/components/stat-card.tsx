@@ -38,16 +38,19 @@ const valueVariants = cva("text-4xl font-extrabold leading-[1.1] tracking-[-0.03
   defaultVariants: { tone: "dark" },
 })
 
-const chipVariants = cva("inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums", {
-  variants: {
-    tone: {
-      dark: "bg-accent text-foreground",
-      light: "bg-soft text-primary",
-      accent: "bg-primary text-accent",
+const chipVariants = cva(
+  "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums",
+  {
+    variants: {
+      tone: {
+        dark: "bg-accent text-foreground",
+        light: "bg-soft text-primary",
+        accent: "bg-primary text-accent",
+      },
     },
+    defaultVariants: { tone: "dark" },
   },
-  defaultVariants: { tone: "dark" },
-})
+)
 
 const captionVariants = cva("text-xs font-normal leading-[1.35]", {
   variants: {

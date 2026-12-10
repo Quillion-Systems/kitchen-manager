@@ -79,7 +79,9 @@ export function PantryTableRow({ row, divider = true }: { row: PantryRow; divide
       <div className={`truncate text-sm font-medium tabular-nums text-foreground ${COL.qty}`}>
         {row.qty}
       </div>
-      <div className={`truncate text-sm tabular-nums text-foreground ${COL.expires}`}>{row.expires}</div>
+      <div className={`truncate text-sm tabular-nums text-foreground ${COL.expires}`}>
+        {row.expires}
+      </div>
       <div className={COL.status}>
         <Badge variant={row.status.tone} dot>
           {row.status.label}

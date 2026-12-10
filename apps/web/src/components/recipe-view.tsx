@@ -86,9 +86,7 @@ export function RecipeView({ recipe, actions, className }: RecipeViewProps) {
         <div className="flex min-w-0 flex-col gap-2">
           <h2 className="text-2xl font-extrabold text-foreground sm:text-3xl">{recipe.title}</h2>
           {recipe.description ? (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {recipe.description}
-            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">{recipe.description}</p>
           ) : null}
           {recipe.tags?.length ? (
             <ul className="flex flex-wrap gap-2">
