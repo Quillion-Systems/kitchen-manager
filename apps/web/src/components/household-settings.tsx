@@ -2,12 +2,18 @@ import {
   addLocation,
   CURRENCIES,
   deleteLocation,
+  deleteTag,
   HOUSEHOLD_QUERY,
   type HouseholdRow,
   LOCATIONS_QUERY,
   type LocationRow,
+  mergeTags,
   renameLocation,
+  renameTag,
   setCurrency,
+  TAG_NAME_MAX,
+  TAGS_QUERY,
+  type TagRow,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { type FormEvent, useEffect, useState } from "react"
@@ -16,8 +22,8 @@ import { PowerSyncProvider } from "#/lib/powersync/provider"
 const inputClass =
   "rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-sky-500"
 
-// Household-wide settings: the currency prices are entered in, and where things
-// are kept. Reads and writes the local PowerSync database, so it works offline.
+// Household-wide settings: the currency prices are entered in, where things
+// are kept, and product tags. Reads and writes the local PowerSync database, so it works offline.
 export function HouseholdSettings() {
   // PowerSync (wa-sqlite) can't run during SSR.
   const [mounted, setMounted] = useState(false)
@@ -33,6 +39,7 @@ export function HouseholdSettings() {
           <div className="space-y-6">
             <CurrencyField />
             <Locations />
+            <Tags />
           </div>
         </PowerSyncProvider>
       ) : null}
@@ -185,6 +192,197 @@ function LocationItem({
           </button>
         </form>
       )}
+    </li>
+  )
+}
+
+const products = (n: number) => `${n} ${n === 1 ? "product" : "products"}`
+
+// Product tags: rename, merge (when renaming onto a taken name), delete. New
+// tags are made while tagging a product.
+function Tags() {
+  const { data: tags } = usePowerSyncQuery<TagRow>(TAGS_QUERY)
+  return (
+    <div className="space-y-3">
+      <h3 className="text-sm text-neutral-400">Product tags</h3>
+      {tags.length === 0 ? (
+        <p className="text-sm text-neutral-500">No tags yet. Add them while editing a product.</p>
+      ) : (
+        <ul className="space-y-2">
+          {tags.map((t) => (
+            <TagItem key={t.id} tag={t} />
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-neutral-500">
+        New tags are added from a product. Deleting a tag takes it off every product.
+      </p>
+    </div>
+  )
+}
+
+function TagItem({ tag }: { tag: TagRow }) {
+  const db = usePowerSync()
+  const [draft, setDraft] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  // Set when the rename was refused because another tag has the name.
+  const [clash, setClash] = useState<TagRow | null>(null)
+  const [merge, setMerge] = useState(false)
+  const [keep, setKeep] = useState<"theirs" | "mine">("theirs")
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  const reset = () => {
+    setDraft(null)
+    setError(null)
+    setClash(null)
+    setMerge(false)
+    setKeep("theirs")
+  }
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (draft === null) return
+    if (clash && merge) {
+      const name = keep === "theirs" ? clash.name : tag.name
+      const problem = await mergeTags(db, tag.id, clash.id, name)
+      if (problem) setError(problem)
+      else reset()
+      return
+    }
+    const result = await renameTag(db, tag.id, draft)
+    setError(result.problem)
+    setClash(result.problem ? (result.clash ?? null) : null)
+    setMerge(false)
+    if (!result.problem) reset()
+  }
+
+  if (confirmDelete) {
+    return (
+      <li className="flex items-center justify-between gap-3 rounded-lg border border-red-900/60 px-3 py-2 text-sm">
+        <span className="text-neutral-300">
+          Delete "{tag.name}"? It comes off {products(tag.product_count)}.
+        </span>
+        <span className="flex shrink-0 gap-3">
+          <button
+            type="button"
+            onClick={() => deleteTag(db, tag.id)}
+            className="text-red-400 hover:text-red-300"
+          >
+            Delete
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(false)}
+            className="text-neutral-500 hover:text-neutral-300"
+          >
+            Cancel
+          </button>
+        </span>
+      </li>
+    )
+  }
+
+  if (draft === null) {
+    return (
+      <li className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 px-3 py-2 text-sm">
+        <span>
+          <span className="text-neutral-100">{tag.name}</span>
+          <span className="ml-2 text-xs text-neutral-500">{products(tag.product_count)}</span>
+        </span>
+        <span className="flex gap-3">
+          <button
+            type="button"
+            onClick={() => setDraft(tag.name)}
+            aria-label={`Rename tag ${tag.name}`}
+            className="text-neutral-500 transition hover:text-sky-400"
+          >
+            Rename
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            aria-label={`Delete tag ${tag.name}`}
+            className="text-neutral-600 transition hover:text-red-400"
+          >
+            ✕
+          </button>
+        </span>
+      </li>
+    )
+  }
+
+  return (
+    <li className="space-y-2 rounded-lg border border-neutral-800 px-3 py-2 text-sm">
+      <form onSubmit={save} className="space-y-2">
+        <div className="flex gap-2">
+          <input
+            // biome-ignore lint/a11y/noAutofocus: focus the field the user just asked to edit
+            autoFocus
+            value={draft}
+            maxLength={TAG_NAME_MAX}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              setError(null)
+              setClash(null)
+              setMerge(false)
+            }}
+            aria-label={`New name for ${tag.name}`}
+            className={`${inputClass} flex-1`}
+          />
+          <button type="submit" className="text-sky-400 hover:text-sky-300">
+            {clash && merge ? "Merge" : "Save"}
+          </button>
+          <button type="button" onClick={reset} className="text-neutral-500 hover:text-neutral-300">
+            Cancel
+          </button>
+        </div>
+        {error ? (
+          <p role="alert" className="text-red-400">
+            {error}
+          </p>
+        ) : null}
+        {clash ? (
+          <div className="space-y-2 rounded-lg border border-neutral-800 p-3">
+            <label className="flex items-start gap-2 text-neutral-300">
+              <input
+                type="checkbox"
+                checked={merge}
+                onChange={(e) => setMerge(e.target.checked)}
+                className="mt-1 accent-sky-500"
+              />
+              <span>
+                Merge "{tag.name}" into "{clash.name}" instead. Its {products(tag.product_count)}{" "}
+                get the merged tag. This can't be undone.
+              </span>
+            </label>
+            {merge ? (
+              <fieldset className="flex flex-wrap gap-4 pl-6 text-neutral-300">
+                <legend className="mb-1 text-xs text-neutral-500">Keep the name</legend>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name={`keep-${tag.id}`}
+                    checked={keep === "theirs"}
+                    onChange={() => setKeep("theirs")}
+                    className="accent-sky-500"
+                  />
+                  {clash.name}
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name={`keep-${tag.id}`}
+                    checked={keep === "mine"}
+                    onChange={() => setKeep("mine")}
+                    className="accent-sky-500"
+                  />
+                  {tag.name}
+                </label>
+              </fieldset>
+            ) : null}
+          </div>
+        ) : null}
+      </form>
     </li>
   )
 }

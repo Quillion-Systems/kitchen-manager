@@ -19,9 +19,15 @@ import {
   lastDetailsForProduct,
   makeConverter,
   markOpened,
+  matchesTags,
   openedLabel,
   saveInventory,
   sortInventory,
+  TAG_LINKS_QUERY,
+  type TagLinkRow,
+  tagsByProduct,
+  tagsInUse,
+  toggleTag,
   toInventoryForm,
   UNITS_FOR_PRODUCT_QUERY,
   uncountedLabel,
@@ -33,6 +39,7 @@ import { type FormEvent, useEffect, useState } from "react"
 import { BarcodeScanDialog } from "#/components/barcode-scan-dialog"
 import { amountText, HistoryDialog, UseDialog } from "#/components/inventory-history"
 import { ProductUnitsDialog } from "#/components/product-units-dialog"
+import { TagFilter } from "#/components/tags"
 import { useSession } from "#/lib/auth-client"
 import { PowerSyncProvider } from "#/lib/powersync/provider"
 
@@ -112,9 +119,21 @@ function InventoryList({ userId }: { userId: string }) {
   const currency = households[0]?.currency ?? null
   const { data: unsorted, isLoading } = usePowerSyncQuery<InventoryListRow>(INVENTORY_LIST_QUERY)
   const listed = withAmountLeft(sortInventory(unsorted), events, graphUnits, graphConversions)
+  // Filtering by the product's tags; forgotten when leaving the page.
+  const { data: links } = usePowerSyncQuery<TagLinkRow>(TAG_LINKS_QUERY)
+  const [filter, setFilter] = useState<ReadonlySet<string>>(new Set())
+  const tagsOf = tagsByProduct(links)
+  const filterTags = tagsInUse(
+    links,
+    listed.map((item) => item.row.product_id),
+  )
+  // A tag can go (deleted, merged) while it's picked; ignore it then.
+  const active = new Set([...filter].filter((id) => filterTags.some((t) => t.id === id)))
+  const matches = (item: Listed) => matchesTags(tagsOf.get(item.row.product_id), active)
   // Used up: off the main list, history kept.
-  const current = listed.filter((item) => !item.amount.finished)
-  const finished = listed.filter((item) => item.amount.finished)
+  const unfinishedCount = listed.filter((item) => !item.amount.finished).length
+  const current = listed.filter((item) => !item.amount.finished && matches(item))
+  const finished = listed.filter((item) => item.amount.finished && matches(item))
 
   const options = { locations, currency }
   const converterFor = (productId: string) => makeConverter(graphUnits, graphConversions, productId)
@@ -222,6 +241,15 @@ function InventoryList({ userId }: { userId: string }) {
     <section className="space-y-6">
       <AddForm db={db} userId={userId} products={products} {...options} />
 
+      <TagFilter
+        tags={filterTags}
+        selected={active}
+        onToggle={(id) => setFilter(toggleTag(active, id))}
+        onClear={() => setFilter(new Set())}
+        shown={current.length}
+        total={unfinishedCount}
+      />
+
       {isLoading ? (
         <p className="text-sm text-neutral-500">Loading…</p>
       ) : products.length === 0 ? (
@@ -234,7 +262,11 @@ function InventoryList({ userId }: { userId: string }) {
         </p>
       ) : current.length === 0 ? (
         <p className="text-sm text-neutral-500">
-          {finished.length ? "Everything's used up." : "No inventory yet — add your first above."}
+          {active.size > 0
+            ? "Nothing with these tags."
+            : finished.length
+              ? "Everything's used up."
+              : "No inventory yet — add your first above."}
         </p>
       ) : (
         <ul className="space-y-2">{current.map(renderRow)}</ul>

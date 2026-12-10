@@ -57,3 +57,12 @@ streams:
   inventory_event:
     auto_subscribe: true
     query: SELECT * FROM inventory_event WHERE household_id = auth.parameter('household_id') AND deleted_at IS NULL
+  # Product tags ("Soda", "Cheese"). Deleted and merged tags are soft-deleted,
+  # so they drop out of this query and off every device.
+  product_tag:
+    auto_subscribe: true
+    query: SELECT id, name, created_at, updated_at FROM product_tag WHERE household_id = auth.parameter('household_id') AND deleted_at IS NULL
+  # Which products have which tags. Untagging is a hard delete.
+  product_tag_link:
+    auto_subscribe: true
+    query: SELECT * FROM product_tag_link WHERE household_id = auth.parameter('household_id')

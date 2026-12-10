@@ -154,6 +154,12 @@ describe("products router", () => {
     await caller.productUnits.delete({ id: unitId })
   })
 
+  it("an update with nothing to change is a no-op", async () => {
+    const caller = createCaller({ db, userId })
+    const { id } = await caller.products.create({ name: "Unchanged" })
+    expect(await caller.products.update({ id })).toMatchObject({ id, name: "Unchanged" })
+  })
+
   it("reports duplicate names and barcodes as CONFLICT", async () => {
     const caller = createCaller({ db, userId })
     await caller.products.create({ name: "Conflict A", barcode: "11111111" })

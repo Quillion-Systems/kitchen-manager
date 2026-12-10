@@ -2,20 +2,26 @@ import {
   addLocation,
   CURRENCIES,
   deleteLocation,
+  deleteTag,
   HOUSEHOLD_QUERY,
   type HouseholdRow,
   LOCATIONS_QUERY,
   type LocationRow,
+  mergeTags,
   renameLocation,
+  renameTag,
   setCurrency,
+  TAG_NAME_MAX,
+  TAGS_QUERY,
+  type TagRow,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { randomUUID } from "expo-crypto"
 import { useState } from "react"
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native"
 
-// Household-wide settings: the currency prices are entered in, and where things
-// are kept. Reads and writes the local PowerSync database, so it works offline.
+// Household-wide settings: the currency prices are entered in, where things
+// are kept, and product tags. Reads and writes the local PowerSync database, so it works offline.
 export function HouseholdSettings() {
   return (
     <View style={styles.section}>
@@ -23,6 +29,7 @@ export function HouseholdSettings() {
       <View style={styles.body}>
         <CurrencyField />
         <Locations />
+        <Tags />
       </View>
     </View>
   )
@@ -186,6 +193,175 @@ function LocationItem({
   )
 }
 
+const products = (n: number) => `${n} ${n === 1 ? "product" : "products"}`
+
+// Product tags: rename, merge (when renaming onto a taken name), delete. New
+// tags are made while tagging a product.
+function Tags() {
+  const { data: tags } = usePowerSyncQuery<TagRow>(TAGS_QUERY)
+  return (
+    <View style={styles.body}>
+      <Text style={styles.label}>Product tags</Text>
+      {tags.length === 0 ? (
+        <Text style={styles.hint}>No tags yet. Add them while editing a product.</Text>
+      ) : null}
+      {tags.map((t) => (
+        <TagItem key={t.id} tag={t} />
+      ))}
+      <Text style={styles.hint}>
+        New tags are added from a product. Deleting a tag takes it off every product.
+      </Text>
+    </View>
+  )
+}
+
+function TagItem({ tag }: { tag: TagRow }) {
+  const db = usePowerSync()
+  const [draft, setDraft] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  // Set when the rename was refused because another tag has the name.
+  const [clash, setClash] = useState<TagRow | null>(null)
+  const [merge, setMerge] = useState(false)
+  const [keep, setKeep] = useState<"theirs" | "mine">("theirs")
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  const reset = () => {
+    setDraft(null)
+    setError(null)
+    setClash(null)
+    setMerge(false)
+    setKeep("theirs")
+  }
+
+  async function save() {
+    if (draft === null) return
+    if (clash && merge) {
+      const problem = await mergeTags(
+        db,
+        tag.id,
+        clash.id,
+        keep === "theirs" ? clash.name : tag.name,
+      )
+      if (problem) setError(problem)
+      else reset()
+      return
+    }
+    const result = await renameTag(db, tag.id, draft)
+    setError(result.problem)
+    setClash(result.problem ? (result.clash ?? null) : null)
+    setMerge(false)
+    if (!result.problem) reset()
+  }
+
+  if (confirmDelete) {
+    return (
+      <View style={[styles.item, styles.itemDanger]}>
+        <Text style={[styles.text, { flex: 1 }]}>
+          Delete "{tag.name}"? It comes off {products(tag.product_count)}.
+        </Text>
+        <View style={styles.itemActions}>
+          <Pressable onPress={() => deleteTag(db, tag.id)} hitSlop={8} accessibilityRole="button">
+            <Text style={styles.error}>Delete</Text>
+          </Pressable>
+          <Pressable onPress={() => setConfirmDelete(false)} hitSlop={8} accessibilityRole="button">
+            <Text style={styles.muted}>Cancel</Text>
+          </Pressable>
+        </View>
+      </View>
+    )
+  }
+
+  if (draft === null) {
+    return (
+      <View style={styles.item}>
+        <Text style={styles.text}>
+          {tag.name} <Text style={styles.hint}>{products(tag.product_count)}</Text>
+        </Text>
+        <View style={styles.itemActions}>
+          <Pressable
+            onPress={() => setDraft(tag.name)}
+            hitSlop={8}
+            accessibilityLabel={`Rename tag ${tag.name}`}
+          >
+            <Text style={styles.muted}>Rename</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setConfirmDelete(true)}
+            hitSlop={8}
+            accessibilityLabel={`Delete tag ${tag.name}`}
+          >
+            <Text style={styles.delete}>✕</Text>
+          </Pressable>
+        </View>
+      </View>
+    )
+  }
+
+  const choice = (value: "theirs" | "mine", label: string) => (
+    <Pressable
+      onPress={() => setKeep(value)}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: keep === value }}
+      style={[styles.choice, keep === value && styles.choiceOn]}
+    >
+      <Text style={styles.text}>{label}</Text>
+    </Pressable>
+  )
+
+  return (
+    <View style={styles.body}>
+      <View style={styles.addRow}>
+        <TextInput
+          style={[styles.input, { flex: 1 }]}
+          value={draft}
+          maxLength={TAG_NAME_MAX}
+          onChangeText={(text) => {
+            setDraft(text)
+            setError(null)
+            setClash(null)
+            setMerge(false)
+          }}
+          autoFocus
+          accessibilityLabel={`New name for ${tag.name}`}
+          onSubmitEditing={save}
+        />
+        <Pressable onPress={save} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.link}>{clash && merge ? "Merge" : "Save"}</Text>
+        </Pressable>
+        <Pressable onPress={reset} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.muted}>Cancel</Text>
+        </Pressable>
+      </View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {clash ? (
+        <View style={styles.mergeBox}>
+          <Pressable
+            onPress={() => setMerge(!merge)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: merge }}
+            style={styles.checkRow}
+          >
+            <Text style={styles.text}>{merge ? "☑" : "☐"}</Text>
+            <Text style={[styles.text, { flex: 1 }]}>
+              Merge "{tag.name}" into "{clash.name}" instead. Its {products(tag.product_count)} get
+              the merged tag. This can't be undone.
+            </Text>
+          </Pressable>
+          {merge ? (
+            <View style={styles.body}>
+              <Text style={styles.hint}>Keep the name</Text>
+              <View style={styles.addRow}>
+                {choice("theirs", clash.name)}
+                {choice("mine", tag.name)}
+              </View>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   section: {
     backgroundColor: "#171717",
@@ -230,6 +406,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   itemActions: { alignItems: "center", flexDirection: "row", gap: 16 },
+  itemDanger: { borderColor: "#7f1d1d" },
+  mergeBox: { borderColor: "#262626", borderRadius: 8, borderWidth: 1, gap: 10, padding: 12 },
+  checkRow: { alignItems: "flex-start", flexDirection: "row", gap: 8 },
+  choice: {
+    borderColor: "#404040",
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  choiceOn: { borderColor: "#0ea5e9" },
   addRow: { alignItems: "center", flexDirection: "row", gap: 8 },
   input: {
     backgroundColor: "#0a0a0a",

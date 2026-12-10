@@ -50,6 +50,14 @@ export {
 } from "./product"
 export { newProductConversionSchema, productConversionIdSchema } from "./product-conversion"
 export {
+  mergeProductTagSchema,
+  newProductTagLinkSchema,
+  newProductTagSchema,
+  productTagIdSchema,
+  productTagLinkIdSchema,
+  renameProductTagSchema,
+} from "./product-tag"
+export {
   newProductUnitSchema,
   renameProductUnitSchema,
   type Unit,

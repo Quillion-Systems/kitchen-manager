@@ -81,3 +81,23 @@ export {
   type UnitOption,
 } from "./product-units"
 export { AppSchema } from "./schema"
+export {
+  addTagName,
+  deleteTag,
+  filterCountLabel,
+  matchesTags,
+  mergeTags,
+  type RenameResult,
+  renameTag,
+  setProductTags,
+  TAG_LINKS_QUERY,
+  TAG_NAME_MAX,
+  TAGS_QUERY,
+  type Tag,
+  type TagLinkRow,
+  type TagRow,
+  tagNameProblem,
+  tagsByProduct,
+  tagsInUse,
+  toggleTag,
+} from "./tags"

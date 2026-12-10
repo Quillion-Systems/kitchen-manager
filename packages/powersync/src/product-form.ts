@@ -1,4 +1,5 @@
 import type { AbstractPowerSyncDatabase } from "@powersync/common"
+import { setProductTags, tagNameProblem } from "./tags"
 
 // Form state, validation, and local writes for products, shared by the web and
 // mobile product screens so the two can't drift. Only the rendering differs.
@@ -58,9 +59,12 @@ export type ProductForm = {
   // Default shelf life in days, as typed; blank means not set.
   shelfLifeDays: string
   openedShelfLifeDays: string
+  // Tag names; new ones are created on save.
+  tags: string[]
 }
 
-export function toProductForm(row?: ProductRow): ProductForm {
+// `tags` are the product's current tag names, when editing.
+export function toProductForm(row?: ProductRow, tags: string[] = []): ProductForm {
   const amounts = Object.fromEntries(
     AMOUNT_COLUMNS.map((column) => [column, row?.[column]?.toString() ?? ""]),
   ) as Record<AmountColumn, string>
@@ -73,6 +77,7 @@ export function toProductForm(row?: ProductRow): ProductForm {
     amounts,
     shelfLifeDays: row?.shelf_life_days?.toString() ?? "",
     openedShelfLifeDays: row?.opened_shelf_life_days?.toString() ?? "",
+    tags,
   }
 }
 
@@ -145,6 +150,11 @@ export async function saveProduct(
     if (err instanceof FormError) return err.message
     throw err
   }
+  const tags = form.tags.map((t) => t.trim()).filter(Boolean)
+  for (const tag of tags) {
+    const problem = tagNameProblem(tag)
+    if (problem) return problem
+  }
 
   // Local SQLite doesn't enforce the server's (household_id, lower(name)) unique
   // index. Without this check a duplicate would succeed locally, then fail on
@@ -158,19 +168,22 @@ export async function saveProduct(
 
   const now = new Date().toISOString()
   const values: DetailValues = { name, ...details, updated_at: now }
-  if (target.isNew) {
-    const row: DetailValues = { id: target.id, ...values, created_at: now }
-    const columns = Object.keys(row)
-    await db.execute(
-      `INSERT INTO product (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
-      Object.values(row),
-    )
-  } else {
-    const assignments = Object.keys(values).map((column) => `${column} = ?`)
-    await db.execute(`UPDATE product SET ${assignments.join(", ")} WHERE id = ?`, [
-      ...Object.values(values),
-      target.id,
-    ])
-  }
+  await db.writeTransaction(async (tx) => {
+    if (target.isNew) {
+      const row: DetailValues = { id: target.id, ...values, created_at: now }
+      const columns = Object.keys(row)
+      await tx.execute(
+        `INSERT INTO product (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+        Object.values(row),
+      )
+    } else {
+      const assignments = Object.keys(values).map((column) => `${column} = ?`)
+      await tx.execute(`UPDATE product SET ${assignments.join(", ")} WHERE id = ?`, [
+        ...Object.values(values),
+        target.id,
+      ])
+    }
+    await setProductTags(tx, target.id, tags)
+  })
   return null
 }

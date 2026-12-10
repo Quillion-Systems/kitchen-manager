@@ -190,6 +190,40 @@ export function createConnector(
             continue
           }
 
+          if (op.table === "product_tag") {
+            switch (op.op) {
+              case UpdateType.PUT:
+                await trpc.productTags.create.mutate({ id: op.id, name: String(data.name ?? "") })
+                break
+              case UpdateType.PATCH:
+                // A merge (see tags.ts) sets merged_into_id, then deletes the tag.
+                if (typeof data.merged_into_id === "string") {
+                  await trpc.productTags.merge.mutate({ id: op.id, intoId: data.merged_into_id })
+                } else if (data.name !== undefined) {
+                  await trpc.productTags.rename.mutate({ id: op.id, name: String(data.name) })
+                }
+                break
+              case UpdateType.DELETE:
+                await trpc.productTags.delete.mutate({ id: op.id })
+                break
+            }
+            continue
+          }
+
+          if (op.table === "product_tag_link") {
+            // Never edited in place: retagging is an unlink + link.
+            if (op.op === UpdateType.PUT) {
+              await trpc.productTags.link.mutate({
+                id: op.id,
+                productId: String(data.product_id ?? ""),
+                tagId: String(data.tag_id ?? ""),
+              })
+            } else if (op.op === UpdateType.DELETE) {
+              await trpc.productTags.unlink.mutate({ id: op.id })
+            }
+            continue
+          }
+
           if (op.table === "household") {
             // The row is created server-side at sign-up; devices only set the currency.
             if (op.op === UpdateType.PATCH && typeof data.currency === "string") {

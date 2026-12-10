@@ -307,6 +307,24 @@ export const productsRouter = router({
       if (!owned) throw new TRPCError({ code: "BAD_REQUEST", message: "Unknown brand" })
     }
     const values = { ...fields, name, barcode: normalizeBarcode(input.barcode) }
+    // A device can upload a change with no product fields in it (only its
+    // tags changed). That's a no-op, not an error: an error here would stall
+    // the device's upload queue.
+    const changed = Object.values(values).some((v) => v !== undefined)
+    if (!changed) {
+      const [row] = await ctx.db
+        .select()
+        .from(product)
+        .where(
+          and(
+            eq(product.id, id),
+            eq(product.householdId, ctx.householdId),
+            isNull(product.deletedAt),
+          ),
+        )
+      if (!row) throw new TRPCError({ code: "NOT_FOUND" })
+      return toProduct(row)
+    }
     try {
       const [row] = await ctx.db
         .update(product)
