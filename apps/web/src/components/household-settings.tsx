@@ -8,11 +8,13 @@ import {
   LOCATIONS_QUERY,
   type LocationRow,
   mergeTags,
+  RECIPE_TAGS_QUERY,
   renameLocation,
   renameTag,
   setCurrency,
   TAG_NAME_MAX,
   TAGS_QUERY,
+  type TagKind,
   type TagRow,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
@@ -23,7 +25,7 @@ const inputClass =
   "rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-sky-500"
 
 // Household-wide settings: the currency prices are entered in, where things
-// are kept, and product tags. Reads and writes the local PowerSync database, so it works offline.
+// are kept, and product and recipe tags. Reads and writes the local PowerSync database, so it works offline.
 export function HouseholdSettings() {
   // PowerSync (wa-sqlite) can't run during SSR.
   const [mounted, setMounted] = useState(false)
@@ -39,7 +41,8 @@ export function HouseholdSettings() {
           <div className="space-y-6">
             <CurrencyField />
             <Locations />
-            <Tags />
+            <Tags kind="product" />
+            <Tags kind="recipe" />
           </div>
         </PowerSyncProvider>
       ) : null}
@@ -196,32 +199,41 @@ function LocationItem({
   )
 }
 
-const products = (n: number) => `${n} ${n === 1 ? "product" : "products"}`
+// "3 products", "1 recipe".
+const things = (kind: TagKind) => (n: number) => `${n} ${kind}${n === 1 ? "" : "s"}`
 
-// Product tags: rename, merge (when renaming onto a taken name), delete. New
-// tags are made while tagging a product.
-function Tags() {
-  const { data: tags } = usePowerSyncQuery<TagRow>(TAGS_QUERY)
+// Product or recipe tags: rename, merge (when renaming onto a taken name),
+// delete. New tags are made while tagging a product or recipe.
+function Tags({ kind }: { kind: TagKind }) {
+  const { data: tags } = usePowerSyncQuery<TagRow>(
+    kind === "product" ? TAGS_QUERY : RECIPE_TAGS_QUERY,
+  )
   return (
     <div className="space-y-3">
-      <h3 className="text-sm text-neutral-400">Product tags</h3>
+      <h3 className="text-sm text-neutral-400">
+        {kind === "product" ? "Product tags" : "Recipe tags"}
+      </h3>
       {tags.length === 0 ? (
-        <p className="text-sm text-neutral-500">No tags yet. Add them while editing a product.</p>
+        <p className="text-sm text-neutral-500">No tags yet. Add them while editing a {kind}.</p>
       ) : (
         <ul className="space-y-2">
           {tags.map((t) => (
-            <TagItem key={t.id} tag={t} />
+            <TagItem key={t.id} tag={t} kind={kind} />
           ))}
         </ul>
       )}
       <p className="text-xs text-neutral-500">
-        New tags are added from a product. Deleting a tag takes it off every product.
+        New tags are added from a {kind}. Deleting a tag takes it off every {kind}.
       </p>
     </div>
   )
 }
 
-function TagItem({ tag }: { tag: TagRow }) {
+function TagItem({ tag, kind }: { tag: TagRow; kind: TagKind }) {
+  const products = things(kind)
+  // "tag" for products (as before), "recipe tag" for recipes, so labels stay
+  // unique when both lists have a tag called "Baking".
+  const tagWord = kind === "product" ? "tag" : "recipe tag"
   const db = usePowerSync()
   const [draft, setDraft] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -244,12 +256,12 @@ function TagItem({ tag }: { tag: TagRow }) {
     if (draft === null) return
     if (clash && merge) {
       const name = keep === "theirs" ? clash.name : tag.name
-      const problem = await mergeTags(db, tag.id, clash.id, name)
+      const problem = await mergeTags(db, tag.id, clash.id, name, kind)
       if (problem) setError(problem)
       else reset()
       return
     }
-    const result = await renameTag(db, tag.id, draft)
+    const result = await renameTag(db, tag.id, draft, kind)
     setError(result.problem)
     setClash(result.problem ? (result.clash ?? null) : null)
     setMerge(false)
@@ -265,7 +277,7 @@ function TagItem({ tag }: { tag: TagRow }) {
         <span className="flex shrink-0 gap-3">
           <button
             type="button"
-            onClick={() => deleteTag(db, tag.id)}
+            onClick={() => deleteTag(db, tag.id, kind)}
             className="text-red-400 hover:text-red-300"
           >
             Delete
@@ -293,7 +305,7 @@ function TagItem({ tag }: { tag: TagRow }) {
           <button
             type="button"
             onClick={() => setDraft(tag.name)}
-            aria-label={`Rename tag ${tag.name}`}
+            aria-label={`Rename ${tagWord} ${tag.name}`}
             className="text-neutral-500 transition hover:text-sky-400"
           >
             Rename
@@ -301,7 +313,7 @@ function TagItem({ tag }: { tag: TagRow }) {
           <button
             type="button"
             onClick={() => setConfirmDelete(true)}
-            aria-label={`Delete tag ${tag.name}`}
+            aria-label={`Delete ${tagWord} ${tag.name}`}
             className="text-neutral-600 transition hover:text-red-400"
           >
             ✕
@@ -326,7 +338,7 @@ function TagItem({ tag }: { tag: TagRow }) {
               setClash(null)
               setMerge(false)
             }}
-            aria-label={`New name for ${tag.name}`}
+            aria-label={`New name for ${kind === "product" ? "" : "recipe tag "}${tag.name}`}
             className={`${inputClass} flex-1`}
           />
           <button type="submit" className="text-sky-400 hover:text-sky-300">

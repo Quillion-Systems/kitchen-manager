@@ -94,6 +94,54 @@ export const Minimal: Story = {
   },
 }
 
+// Ingredients and steps under section headings; step numbers run on.
+export const WithSections: Story = {
+  args: {
+    recipe: {
+      title: "Lasagne",
+      servings: 6,
+      prepMinutes: 30,
+      cookMinutes: 45,
+      ingredients: [
+        { id: "mince", name: "Beef mince", quantity: 500, unit: "g", section: "For the ragù" },
+        { id: "passata", name: "Passata", quantity: 700, unit: "ml", section: "For the ragù" },
+        { id: "butter", name: "Butter", quantity: 50, unit: "g", section: "For the béchamel" },
+        { id: "milk", name: "Milk", quantity: 600, unit: "ml", section: "For the béchamel" },
+        { id: "sheets", name: "Lasagne sheets", quantity: 12 },
+      ],
+      steps: [
+        { id: "1", text: "Brown the mince.", section: "Make the ragù" },
+        { id: "2", text: "Add the passata and simmer for 30 minutes.", section: "Make the ragù" },
+        { id: "3", text: "Melt the butter, then whisk in the milk.", section: "Make the béchamel" },
+        { id: "4", text: "Layer, then bake for 45 minutes.", section: "Assemble" },
+      ],
+      sourceUrl: "https://www.example.com/lasagne",
+    },
+  },
+}
+
+// A recipe that makes a product, with no servings: a "Makes" tile, no stepper.
+export const MakesAProduct: Story = {
+  args: {
+    recipe: {
+      title: "Pizza dough",
+      servings: null,
+      makes: "2 balls Pizza dough",
+      prepMinutes: 15,
+      ingredients: [
+        { id: "flour", name: "Bread flour", quantity: 500, unit: "g", stock: "in-stock" },
+        { id: "yeast", name: "Dried yeast", quantity: 7, unit: "g", stock: "out" },
+        { id: "water", name: "Water", quantity: 325, unit: "ml" },
+        { id: "salt", name: "Salt", quantity: 1, unit: "tsp" },
+      ],
+      steps: [
+        { id: "1", text: "Mix everything into a shaggy dough." },
+        { id: "2", text: "Knead for 10 minutes, then leave to rise for an hour." },
+      ],
+    },
+  },
+}
+
 export const Empty: Story = {
   args: { recipe: { title: "Work in progress", servings: 2, ingredients: [], steps: [] } },
 }

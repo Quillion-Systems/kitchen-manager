@@ -1,5 +1,8 @@
 import { RECIPE_LIMITS } from "@kitchen-manager/validation"
 import type { AbstractPowerSyncDatabase } from "@powersync/common"
+import { type AmountEvent, withAmountLeft } from "./history"
+import type { InventoryListRow } from "./inventory"
+import type { GraphConversion, GraphUnit } from "./product-units"
 import { setTags, tagNameProblem } from "./tags"
 
 // Recipes, shared by the web and mobile screens: the queries to show them, the
@@ -49,7 +52,7 @@ export type RecipeRow = {
 export const RECIPE_QUERY = `
   SELECT r.id, r.title, r.description, r.servings, r.prep_minutes, r.cook_minutes, r.notes,
     r.image_url, r.source_url, r.yields_product_id, p.name AS yields_name, r.yield_amount,
-    r.yield_unit_id, u.name AS yield_unit_name, r.created_by
+    r.yield_unit_id, u.abbreviation AS yield_unit_name, r.created_by
   FROM recipe r
   LEFT JOIN product p ON p.id = r.yields_product_id
   LEFT JOIN unit u ON u.id = r.yield_unit_id
@@ -57,7 +60,8 @@ export const RECIPE_QUERY = `
 
 // A recipe's ingredients in order (?1 = recipe id). `display_name` is the
 // product's name for a tracked ingredient, else its own name; `unit_label` is
-// the unit's name or the free-text unit. A product deleted on this device but
+// the unit's abbreviation ("g"; a product's own unit's is its name) or the
+// free-text unit. A product deleted on this device but
 // not yet detached by the server shows as "Deleted product".
 export type IngredientRow = {
   id: string
@@ -75,7 +79,7 @@ export type IngredientRow = {
 export const RECIPE_INGREDIENTS_QUERY = `
   SELECT i.id, i.product_id, i.name,
     coalesce(p.name, i.name, 'Deleted product') AS display_name,
-    i.amount, i.unit_id, i.unit_text, coalesce(u.name, i.unit_text) AS unit_label,
+    i.amount, i.unit_id, i.unit_text, coalesce(u.abbreviation, i.unit_text) AS unit_label,
     i.note, i.section, i.position
   FROM recipe_ingredient i
   LEFT JOIN product p ON p.id = i.product_id
@@ -154,7 +158,8 @@ export function toRecipeForm(
     ingredients: ingredients.map((i) => ({
       id: i.id,
       productId: i.product_id,
-      name: i.name ?? "",
+      // A linked line shows its product's name in the editor.
+      name: i.product_id ? i.display_name : (i.name ?? ""),
       amount: text(i.amount),
       unitId: i.unit_id,
       unitText: i.unit_text ?? "",
@@ -240,10 +245,10 @@ function toRows(form: RecipeForm): RecipeRows {
   const title = textOf(form.title, "Title", RECIPE_LIMITS.title)
   if (!title) throw new FormError("Title is required.")
   const servings = wholeNumber(form.servings, "Servings", 1, RECIPE_LIMITS.servings)
-  if (servings === null && !form.yieldsProductId) {
+  const makes = form.yieldsProductId || null
+  if (servings === null && !makes) {
     throw new FormError("Servings is required, unless the recipe makes a product.")
   }
-  const makes = form.yieldsProductId
   const recipe: RecipeValues = {
     title,
     description: textOf(form.description, "Description", RECIPE_LIMITS.description),
@@ -298,6 +303,18 @@ function toRows(form: RecipeForm): RecipeRows {
     if (problem) throw new FormError(problem)
   }
   return { recipe, ingredients, steps, tags }
+}
+
+// Whether two forms would save the same, ignoring blank lines the editor adds
+// for typing into. For "Discard changes?".
+export function sameRecipeForm(a: RecipeForm, b: RecipeForm): boolean {
+  const normal = (f: RecipeForm) =>
+    JSON.stringify({
+      ...f,
+      ingredients: f.ingredients.filter((line) => line.productId || line.name.trim()),
+      steps: f.steps.filter((step) => step.text.trim()),
+    })
+  return normal(a) === normal(b)
 }
 
 // The form's problem as a message to show, or null if it can be saved.
@@ -451,4 +468,78 @@ export async function saveRecipe(
 // show, since every query goes through the recipe.
 export async function deleteRecipe(db: AbstractPowerSyncDatabase, id: string) {
   await db.execute("DELETE FROM recipe WHERE id = ?", [id])
+}
+
+// ---------------------------------------------------------------------------
+// Editing helpers
+
+// The editor shows sections as heading rows in the list ("For the sauce"),
+// with the lines under a heading belonging to it. Stored, each line carries
+// its section instead.
+export type SectionRow<L> = { type: "heading"; text: string } | { type: "line"; line: L }
+
+export function toSectionRows<L extends { section: string }>(lines: L[]): SectionRow<L>[] {
+  const rows: SectionRow<L>[] = []
+  let current = ""
+  for (const line of lines) {
+    if (line.section !== current) {
+      current = line.section
+      if (current) rows.push({ type: "heading", text: current })
+    }
+    rows.push({ type: "line", line })
+  }
+  return rows
+}
+
+// Lines take the heading above them; lines before any heading have none.
+export function fromSectionRows<L extends { section: string }>(rows: SectionRow<L>[]): L[] {
+  let current = ""
+  const lines: L[] = []
+  for (const row of rows) {
+    if (row.type === "heading") current = row.text.trim()
+    else lines.push({ ...row.line, section: current })
+  }
+  return lines
+}
+
+// Moves the item at `index` up (-1) or down (+1); out of range does nothing.
+export function moveItem<T>(items: T[], index: number, delta: -1 | 1): T[] {
+  const to = index + delta
+  if (index < 0 || index >= items.length || to < 0 || to >= items.length) return items
+  const next = [...items]
+  const [item] = next.splice(index, 1)
+  next.splice(to, 0, item as T)
+  return next
+}
+
+// Products with something left in inventory, for an ingredient's In stock /
+// Out badge. Takes the same rows as the inventory list.
+export function productsInStock(
+  rows: InventoryListRow[],
+  events: AmountEvent[],
+  units: GraphUnit[],
+  conversions: GraphConversion[],
+): Set<string> {
+  const inStock = new Set<string>()
+  for (const { row, amount } of withAmountLeft(rows, events, units, conversions)) {
+    if (!amount.finished) inStock.add(row.product_id)
+  }
+  return inStock
+}
+
+// "1 hr 5 min", "45 min".
+export function formatMinutes(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`
+}
+
+// What the recipe takes in total, when both times are known.
+export function totalMinutes(row: {
+  prep_minutes: number | null
+  cook_minutes: number | null
+}): number | null {
+  if (row.prep_minutes == null && row.cook_minutes == null) return null
+  return (row.prep_minutes ?? 0) + (row.cook_minutes ?? 0)
 }

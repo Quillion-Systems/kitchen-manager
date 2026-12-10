@@ -1,7 +1,7 @@
 import { addTagName, filterCountLabel, TAG_NAME_MAX, type Tag } from "@kitchen-manager/powersync"
 import { type KeyboardEvent, useId, useState } from "react"
 
-// Tag chips and inputs shared by the Products and Inventory screens.
+// Tag chips and inputs shared by the Products, Inventory and Recipes screens.
 
 const chipClass =
   "inline-flex items-center gap-1 rounded-full border border-neutral-700 px-2 py-0.5 text-xs text-neutral-300"
@@ -27,10 +27,12 @@ export function TagInput({
   value,
   onChange,
   suggestions,
+  placeholder = "e.g. Soda, Cheese",
 }: {
   value: string[]
   onChange: (tags: string[]) => void
   suggestions: string[]
+  placeholder?: string
 }) {
   const id = useId()
   const [draft, setDraft] = useState("")
@@ -74,7 +76,7 @@ export function TagInput({
           onChange={(e) => setDraft(e.target.value.replace(",", ""))}
           onKeyDown={onKeyDown}
           onBlur={commit}
-          placeholder={value.length ? "" : "e.g. Soda, Cheese"}
+          placeholder={value.length ? "" : placeholder}
           className="min-w-24 flex-1 bg-transparent px-1 py-0.5 text-sm text-neutral-100 outline-none"
         />
         <datalist id={`${id}-tag-options`}>

@@ -2,7 +2,7 @@ import { addTagName, filterCountLabel, TAG_NAME_MAX, type Tag } from "@kitchen-m
 import { useState } from "react"
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native"
 
-// Tag chips and inputs shared by the Products and Inventory screens.
+// Tag chips and inputs shared by the Products, Inventory and Recipes screens.
 
 // A product's tags, read-only.
 export function TagChips({ tags }: { tags: Tag[] }) {
@@ -25,10 +25,12 @@ export function TagInput({
   value,
   onChange,
   suggestions,
+  placeholder = "Add a tag, e.g. Soda",
 }: {
   value: string[]
   onChange: (tags: string[]) => void
   suggestions: string[]
+  placeholder?: string
 }) {
   const [draft, setDraft] = useState("")
   const commit = (text = draft) => {
@@ -73,7 +75,7 @@ export function TagInput({
         onBlur={() => commit()}
         submitBehavior="submit"
         returnKeyType="done"
-        placeholder="Add a tag, e.g. Soda"
+        placeholder={placeholder}
         placeholderTextColor="#525252"
         accessibilityLabel="Add a tag"
       />
