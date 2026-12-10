@@ -140,9 +140,17 @@ jobs:
   # "pr-<n>" → pr-<n>.justinthymeapp.com. Comes up on PR open/update; gated on
   # check + test only (not e2e) so it appears fast. Fork PRs get no preview —
   # GitHub withholds secrets from pull_request runs on forks, by design.
+  # Skipped when the PR carries the "design" label — design-only PRs don't
+  # touch runtime behavior, so the designer can preview via Storybook locally
+  # (apps/web → `pnpm --filter @kitchen-manager/web storybook`) and we save
+  # the Hetzner build/deploy cycle. Toggle by adding or removing the label
+  # on the PR; the next push (or reopen) re-evaluates this condition.
   deploy-preview:
     needs: [check, test]
-    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.action != 'closed'
+      && !contains(github.event.pull_request.labels.*.name, 'design')
     runs-on: ubuntu-latest
     permissions:
       contents: read
