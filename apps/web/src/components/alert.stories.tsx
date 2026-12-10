@@ -13,7 +13,7 @@ const meta: Meta<typeof Alert> = {
     ),
   ],
   argTypes: {
-    variant: { control: "select", options: ["error", "warning", "success"] },
+    variant: { control: "select", options: ["error", "warning", "success", "info"] },
   },
   args: {
     variant: "error",
@@ -31,6 +31,12 @@ export const Error: Story = {
 }
 export const Warning: Story = {
   args: { variant: "warning", message: "Kitchen closes at 10. Last orders at 9:30." },
+}
+export const Info: Story = {
+  args: {
+    variant: "info",
+    message: "Keeps in the fridge for 3 days; the flavour improves overnight.",
+  },
 }
 export const Success: Story = {
   args: { variant: "success", message: "Table held. We'll keep it for 15 minutes past 7:30." },

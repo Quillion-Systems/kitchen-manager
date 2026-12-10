@@ -1,7 +1,7 @@
-import { Check, TriangleAlert, X } from "lucide-react"
+import { Check, Info, TriangleAlert, X } from "lucide-react"
 import { useLayoutEffect, useRef, useState } from "react"
 
-export type AlertVariant = "error" | "warning" | "success"
+export type AlertVariant = "error" | "warning" | "success" | "info"
 
 export type AlertProps = {
   message: string
@@ -70,10 +70,17 @@ const variantStyles: Record<AlertVariant, { container: string; icon: string; tex
     icon: "bg-primary text-accent",
     text: "text-soft-foreground",
   },
+  // Neutral heads-up that isn't good or bad news, like a recipe's notes.
+  info: {
+    container: "bg-muted",
+    icon: "bg-primary text-primary-foreground",
+    text: "text-foreground",
+  },
 }
 
 const iconFor: Record<AlertVariant, typeof Check> = {
   error: X,
   warning: TriangleAlert,
   success: Check,
+  info: Info,
 }
