@@ -34,6 +34,9 @@ export default function Home() {
           <Link href="/recipes" testID="recipes-link" style={styles.authBarLink}>
             Recipes
           </Link>
+          <Link href="/meal-plan" testID="meal-plan-link" style={styles.authBarLink}>
+            Meal plan
+          </Link>
           <Link href="/settings" testID="settings-link" style={styles.authBarLink}>
             Settings
           </Link>
