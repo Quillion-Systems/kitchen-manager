@@ -1,15 +1,21 @@
 import {
   addLocation,
+  addSlot,
   CURRENCIES,
   deleteLocation,
+  deleteSlot,
   deleteTag,
   HOUSEHOLD_QUERY,
   type HouseholdRow,
   LOCATIONS_QUERY,
   type LocationRow,
+  MEAL_SLOTS_QUERY,
+  type MealSlotRow,
   mergeTags,
+  moveSlot,
   RECIPE_TAGS_QUERY,
   renameLocation,
+  renameSlot,
   renameTag,
   setCurrency,
   TAG_NAME_MAX,
@@ -25,7 +31,7 @@ const inputClass =
   "rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-sky-500"
 
 // Household-wide settings: the currency prices are entered in, where things
-// are kept, and product and recipe tags. Reads and writes the local PowerSync database, so it works offline.
+// are kept, meal plan slots, and product and recipe tags. Reads and writes the local PowerSync database, so it works offline.
 export function HouseholdSettings() {
   // PowerSync (wa-sqlite) can't run during SSR.
   const [mounted, setMounted] = useState(false)
@@ -41,6 +47,7 @@ export function HouseholdSettings() {
           <div className="space-y-6">
             <CurrencyField />
             <Locations />
+            <MealSlots />
             <Tags kind="product" />
             <Tags kind="recipe" />
           </div>
@@ -125,6 +132,192 @@ function Locations() {
         Deleting a location leaves its items with no location.
       </p>
     </div>
+  )
+}
+
+// The meal plan's slots ("Breakfast", "Dinner"): add, rename, reorder,
+// delete. "Other" is always there and isn't listed.
+function MealSlots() {
+  const db = usePowerSync()
+  const { data: slots } = usePowerSyncQuery<MealSlotRow>(MEAL_SLOTS_QUERY)
+  const [name, setName] = useState("")
+  const [error, setError] = useState<string | null>(null)
+
+  async function add(event: FormEvent) {
+    event.preventDefault()
+    const problem = await addSlot(db, name, slots)
+    setError(problem)
+    if (!problem) setName("")
+  }
+
+  return (
+    <div className="space-y-3">
+      <h3 className="text-sm text-neutral-400">Meals</h3>
+      {slots.length === 0 ? (
+        <p className="text-sm text-neutral-500">
+          No meals: each day of the meal plan is one plain list.
+        </p>
+      ) : null}
+      <ul className="space-y-2">
+        {slots.map((slot, index) => (
+          <MealSlotItem
+            key={slot.id}
+            slot={slot}
+            slots={slots}
+            index={index}
+            onMove={(delta) => moveSlot(db, slots, index, delta)}
+            onError={setError}
+          />
+        ))}
+      </ul>
+      <form onSubmit={add} className="flex gap-2">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Add a meal, e.g. Brunch"
+          aria-label="New meal name"
+          className={`${inputClass} flex-1`}
+        />
+        <button
+          type="submit"
+          disabled={!name.trim()}
+          className="rounded-lg bg-sky-500 px-3 py-2 text-sm font-medium text-neutral-950 transition hover:bg-sky-400 disabled:opacity-50"
+        >
+          Add
+        </button>
+      </form>
+      {error ? (
+        <p role="alert" className="text-sm text-red-400">
+          {error}
+        </p>
+      ) : null}
+      <p className="text-xs text-neutral-500">
+        The meal plan splits each day into these, plus "Other". Deleting one moves what's planned in
+        it to Other.
+      </p>
+    </div>
+  )
+}
+
+function MealSlotItem({
+  slot,
+  slots,
+  index,
+  onMove,
+  onError,
+}: {
+  slot: MealSlotRow
+  slots: MealSlotRow[]
+  index: number
+  onMove: (delta: -1 | 1) => void
+  onError: (message: string | null) => void
+}) {
+  const db = usePowerSync()
+  const [draft, setDraft] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (draft === null) return
+    const problem = await renameSlot(db, slot.id, draft, slots)
+    onError(problem)
+    if (!problem) setDraft(null)
+  }
+
+  if (confirmDelete) {
+    return (
+      <li className="flex items-center justify-between gap-3 rounded-lg border border-red-900 px-3 py-2 text-sm">
+        <span className="text-neutral-100">
+          Delete "{slot.name}"? What's planned in it moves to Other.
+        </span>
+        <span className="flex shrink-0 gap-3">
+          <button
+            type="button"
+            onClick={() => deleteSlot(db, slot.id)}
+            className="text-red-400 hover:text-red-300"
+          >
+            Delete
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(false)}
+            className="text-neutral-500 hover:text-neutral-300"
+          >
+            Cancel
+          </button>
+        </span>
+      </li>
+    )
+  }
+
+  return (
+    <li className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 px-3 py-2 text-sm">
+      {draft === null ? (
+        <>
+          <span className="text-neutral-100">{slot.name}</span>
+          <span className="flex gap-3">
+            <button
+              type="button"
+              disabled={index === 0}
+              onClick={() => onMove(-1)}
+              aria-label={`Move meal ${slot.name} up`}
+              className="text-neutral-500 transition hover:text-sky-400 disabled:opacity-30"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              disabled={index === slots.length - 1}
+              onClick={() => onMove(1)}
+              aria-label={`Move meal ${slot.name} down`}
+              className="text-neutral-500 transition hover:text-sky-400 disabled:opacity-30"
+            >
+              ↓
+            </button>
+            <button
+              type="button"
+              onClick={() => setDraft(slot.name)}
+              aria-label={`Rename meal ${slot.name}`}
+              className="text-neutral-500 transition hover:text-sky-400"
+            >
+              Rename
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              aria-label={`Delete meal ${slot.name}`}
+              className="text-neutral-600 transition hover:text-red-400"
+            >
+              ✕
+            </button>
+          </span>
+        </>
+      ) : (
+        <form onSubmit={save} className="flex flex-1 gap-2">
+          <input
+            // biome-ignore lint/a11y/noAutofocus: focus the field the user just asked to edit
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            aria-label={`New name for meal ${slot.name}`}
+            className={`${inputClass} flex-1`}
+          />
+          <button type="submit" className="text-sky-400 hover:text-sky-300">
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(null)
+              onError(null)
+            }}
+            className="text-neutral-500 hover:text-neutral-300"
+          >
+            Cancel
+          </button>
+        </form>
+      )}
+    </li>
   )
 }
 

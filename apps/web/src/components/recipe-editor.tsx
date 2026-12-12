@@ -33,8 +33,8 @@ const labelClass = "flex flex-col gap-1 text-xs text-neutral-400"
 const smallButton = "text-xs text-neutral-500 transition hover:text-sky-400 disabled:opacity-30"
 
 // A product's own unit ("jar"), for the unit pickers.
-type NamedUnit = { id: string; name: string; product_id: string }
-const NAMED_UNITS_ALL_QUERY =
+export type NamedUnit = { id: string; name: string; product_id: string }
+export const NAMED_UNITS_ALL_QUERY =
   "SELECT id, name, product_id FROM unit WHERE product_id IS NOT NULL ORDER BY lower(name)"
 
 // Rows in an editable list carry a key that survives reordering.
@@ -393,7 +393,7 @@ function Makes({
 
 const OTHER = "__other"
 
-function UnitSelect({
+export function UnitSelect({
   id,
   value,
   onChange,

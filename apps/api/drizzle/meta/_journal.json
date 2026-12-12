@@ -113,6 +113,13 @@
       "when": 1797087476245,
       "tag": "0015_meal_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797088698972,
+      "tag": "0016_sync_household_members",
+      "breakpoints": true
     }
   ]
 }

@@ -41,6 +41,12 @@ streams:
     auto_subscribe: true
     query: SELECT id, name, currency FROM household WHERE id = auth.parameter('household_id')
 
+  # Who's in the household: ids only. The meal plan shows its Personal /
+  # Household tabs once there's more than one person.
+  household_member:
+    auto_subscribe: true
+    query: SELECT id, user_id FROM household_member WHERE household_id = auth.parameter('household_id')
+
   # Standard units — global reference data seeded by migrations. No household
   # scoping; every signed-in client gets the same list. No tombstone handling
   # (they're never deleted at runtime).
