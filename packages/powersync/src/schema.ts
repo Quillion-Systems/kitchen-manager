@@ -199,6 +199,40 @@ const recipe_tag_link = new Table({
   created_at: column.text,
 })
 
+// The household's meal slots, in order ("Breakfast", "Dinner").
+const meal_slot = new Table({
+  name: column.text,
+  position: column.integer,
+  created_at: column.text,
+  updated_at: column.text,
+})
+
+// One thing planned for a day: a recipe, a product or a note. On the household
+// plan (owner_id null) or the signed-in person's own (owner_id set; only their
+// own ever syncs here). `name`, `unit_name` and `slot_name` are saved copies
+// for when the recipe, product, unit or slot is out of reach. `date` is a
+// calendar date, "2026-12-14".
+const meal_plan_entry = new Table(
+  {
+    owner_id: column.text,
+    added_by: column.text,
+    date: column.text,
+    slot_id: column.text,
+    slot_name: column.text,
+    position: column.integer,
+    recipe_id: column.text,
+    product_id: column.text,
+    name: column.text,
+    servings: column.integer,
+    amount: column.real,
+    unit_id: column.text,
+    unit_name: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  },
+  { indexes: { by_date: ["date"] } },
+)
+
 // The signed-in user's household — a single row. Holds the currency prices use.
 const household = new Table({
   name: column.text,
@@ -222,4 +256,6 @@ export const AppSchema = new Schema({
   recipe_step,
   recipe_tag,
   recipe_tag_link,
+  meal_slot,
+  meal_plan_entry,
 })

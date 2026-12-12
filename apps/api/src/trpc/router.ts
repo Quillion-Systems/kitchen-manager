@@ -5,6 +5,7 @@ import { householdsRouter } from "./routers/households"
 import { inventoryRouter } from "./routers/inventory"
 import { inventoryEventsRouter } from "./routers/inventory-events"
 import { locationsRouter } from "./routers/locations"
+import { mealPlanRouter, mealSlotsRouter } from "./routers/meal-plan"
 import { notesRouter } from "./routers/notes"
 import { productConversionsRouter } from "./routers/product-conversions"
 import { productTagsRouter } from "./routers/product-tags"
@@ -20,6 +21,8 @@ export const appRouter = router({
   inventory: inventoryRouter,
   inventoryEvents: inventoryEventsRouter,
   locations: locationsRouter,
+  mealPlan: mealPlanRouter,
+  mealSlots: mealSlotsRouter,
   notes: notesRouter,
   productConversions: productConversionsRouter,
   productTags: productTagsRouter,

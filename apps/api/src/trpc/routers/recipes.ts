@@ -17,6 +17,12 @@ import {
 } from "../../domain"
 import type { Context } from "../context"
 import { householdProcedure, router } from "../init"
+import {
+  detachPlannedProduct,
+  detachPlannedRecipe,
+  detachPlannedUnit,
+  refreshPlannedName,
+} from "./meal-plan"
 import { tagsRouter } from "./tags"
 
 type Db = Context["db"]
@@ -217,6 +223,7 @@ export const recipesRouter = router({
             .from(recipe)
             .where(and(eq(recipe.id, id), eq(recipe.householdId, ctx.householdId)))
       if (!row) throw new TRPCError({ code: "NOT_FOUND" })
+      if (set.title !== undefined) await refreshPlannedName(ctx.db, { recipeId: id }, set.title)
       return row
     } catch (err) {
       checkError(err, SERVINGS_MESSAGE)
@@ -224,18 +231,23 @@ export const recipesRouter = router({
   }),
 
   // Soft delete. The ingredients, steps and tag links stay but are hidden.
-  // Deleting a deleted recipe succeeds, so a retried upload doesn't error.
+  // Meal plan entries for it become notes with its title. Deleting a deleted
+  // recipe succeeds, so a retried upload doesn't error.
   delete: householdProcedure.input(recipeIdSchema).mutation(async ({ ctx, input }) => {
-    await ctx.db
-      .update(recipe)
-      .set({ deletedAt: new Date() })
-      .where(
-        and(
-          eq(recipe.id, input.id),
-          eq(recipe.householdId, ctx.householdId),
-          isNull(recipe.deletedAt),
-        ),
-      )
+    await ctx.db.transaction(async (tx) => {
+      const [deleted] = await tx
+        .update(recipe)
+        .set({ deletedAt: new Date() })
+        .where(
+          and(
+            eq(recipe.id, input.id),
+            eq(recipe.householdId, ctx.householdId),
+            isNull(recipe.deletedAt),
+          ),
+        )
+        .returning({ id: recipe.id })
+      if (deleted) await detachPlannedRecipe(tx, deleted.id)
+    })
   }),
 
   ingredients: router({
@@ -338,7 +350,7 @@ export const recipesRouter = router({
 // Called when a product is soft-deleted. Devices never see deleted products,
 // so recipes would show a blank: ingredients become plain names (a product's
 // own unit becomes text), and a recipe that made it no longer does (falling
-// back to 1 serving if it had none).
+// back to 1 serving if it had none). Meal plan entries become notes too.
 export async function detachDeletedProduct(
   tx: Tx,
   householdId: string,
@@ -362,6 +374,7 @@ export async function detachDeletedProduct(
       yields_product_id = NULL, yield_amount = NULL, yield_unit_id = NULL,
       servings = coalesce(servings, 1), updated_at = now()
     WHERE yields_product_id = ${productId} AND household_id = ${householdId}`)
+  await detachPlannedProduct(tx, productId, name)
 }
 
 // Called before a product's own unit is deleted: ingredients using it keep the
@@ -376,4 +389,5 @@ export async function detachDeletedUnit(tx: Tx, householdId: string, unitId: str
   await tx.execute(sql`
     UPDATE recipe SET yield_unit_id = NULL, updated_at = now()
     WHERE yield_unit_id = ${unitId} AND household_id = ${householdId}`)
+  await detachPlannedUnit(tx, unitId)
 }

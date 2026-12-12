@@ -87,6 +87,22 @@ function ingredientFields(data: Record<string, unknown>) {
   }
 }
 
+function mealPlanEntryFields(data: Record<string, unknown>) {
+  return {
+    date: optionalText(data.date) ?? undefined,
+    slotId: optionalText(data.slot_id),
+    slotName: optionalText(data.slot_name),
+    position: optionalNumber(data.position) ?? undefined,
+    recipeId: optionalText(data.recipe_id),
+    productId: optionalText(data.product_id),
+    name: optionalText(data.name) ?? undefined,
+    servings: optionalNumber(data.servings),
+    amount: optionalNumber(data.amount),
+    unitId: optionalText(data.unit_id),
+    unitName: optionalText(data.unit_name),
+  }
+}
+
 // Map a local inventory row's optional columns to API fields. Columns missing
 // from the op stay undefined ("leave unchanged"); empty values become null.
 function inventoryFields(data: Record<string, unknown>) {
@@ -337,6 +353,51 @@ export function createConnector(
                 break
               case UpdateType.DELETE:
                 await trpc.recipes.steps.delete.mutate({ id: op.id })
+                break
+            }
+            continue
+          }
+
+          if (op.table === "meal_slot") {
+            const slot = {
+              name: optionalText(data.name) ?? undefined,
+              position: optionalNumber(data.position) ?? undefined,
+            }
+            switch (op.op) {
+              case UpdateType.PUT:
+                // CONFLICT when another device took the name first; the UI
+                // checks names locally to avoid it in the happy path.
+                await trpc.mealSlots.create.mutate({ id: op.id, ...slot, name: slot.name ?? "" })
+                break
+              case UpdateType.PATCH:
+                await trpc.mealSlots.update.mutate({ id: op.id, ...slot })
+                break
+              case UpdateType.DELETE:
+                await trpc.mealSlots.delete.mutate({ id: op.id })
+                break
+            }
+            continue
+          }
+
+          if (op.table === "meal_plan_entry") {
+            const entry = mealPlanEntryFields(data)
+            switch (op.op) {
+              case UpdateType.PUT:
+                await trpc.mealPlan.create.mutate({
+                  id: op.id,
+                  // A personal entry carries its owner. The server only reads
+                  // "personal" from it and makes the signed-in person the owner.
+                  personal: Boolean(data.owner_id),
+                  ...entry,
+                  date: entry.date ?? "",
+                  name: entry.name ?? "",
+                })
+                break
+              case UpdateType.PATCH:
+                await trpc.mealPlan.update.mutate({ id: op.id, ...entry })
+                break
+              case UpdateType.DELETE:
+                await trpc.mealPlan.delete.mutate({ id: op.id })
                 break
             }
             continue
