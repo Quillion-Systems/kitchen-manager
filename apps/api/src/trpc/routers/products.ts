@@ -17,6 +17,7 @@ import {
 import { lookupBarcodeOnOFF, type OffLookupHit } from "../../openFoodFacts"
 import type { Context } from "../context"
 import { householdProcedure, router } from "../init"
+import { refreshPlannedName } from "./meal-plan"
 import { detachDeletedProduct } from "./recipes"
 
 // Map a DB row to the wire/domain Product: drop the DB-only `householdId`, and
@@ -339,6 +340,9 @@ export const productsRouter = router({
         )
         .returning()
       if (!row) throw new TRPCError({ code: "NOT_FOUND" })
+      if (input.name !== undefined) {
+        await refreshPlannedName(ctx.db, { productId: row.id }, row.name)
+      }
       return toProduct(row)
     } catch (err) {
       if (isUniqueViolation(err)) throw conflictError(name)

@@ -86,3 +86,17 @@ streams:
   recipe_tag_link:
     auto_subscribe: true
     query: SELECT * FROM recipe_tag_link WHERE household_id = auth.parameter('household_id')
+
+  # Meal slots ("Breakfast", "Dinner"). Deleting one is a hard delete.
+  meal_slot:
+    auto_subscribe: true
+    query: SELECT * FROM meal_slot WHERE household_id = auth.parameter('household_id')
+  # The household's meal plan.
+  meal_plan_household:
+    auto_subscribe: true
+    query: SELECT * FROM meal_plan_entry WHERE household_id = auth.parameter('household_id')
+  # The signed-in person's own meal plan. It belongs to them, not to a
+  # household, so it follows them everywhere and nobody else gets it.
+  meal_plan_personal:
+    auto_subscribe: true
+    query: SELECT * FROM meal_plan_entry WHERE owner_id = auth.user_id()
