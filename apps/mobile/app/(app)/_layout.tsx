@@ -27,13 +27,15 @@ export default function AppLayout() {
 
 // Main destinations, in the same order as the web nav. `to` is the screen each
 // opens.
-const NAV_ITEMS: ReadonlyArray<AppNavItem & { to: "/" | "/inventory" | "/products" | "/recipes" }> =
-  [
-    { key: "home", label: "Home", to: "/" },
-    { key: "inventory", label: "Pantry", to: "/inventory" },
-    { key: "products", label: "Products", to: "/products" },
-    { key: "recipes", label: "Recipes", to: "/recipes" },
-  ]
+const NAV_ITEMS: ReadonlyArray<
+  AppNavItem & { to: "/" | "/inventory" | "/products" | "/recipes" | "/meal-plan" }
+> = [
+  { key: "home", label: "Home", to: "/" },
+  { key: "inventory", label: "Pantry", to: "/inventory" },
+  { key: "products", label: "Products", to: "/products" },
+  { key: "recipes", label: "Recipes", to: "/recipes" },
+  { key: "meal-plan", label: "Meal plan", to: "/meal-plan" },
+]
 
 // The nav item a path belongs to: the longest `to` that is the path or a
 // parent of it, so /recipes/123/edit highlights Recipes. Settings highlights

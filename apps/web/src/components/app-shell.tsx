@@ -9,6 +9,7 @@ export const APP_NAV_ITEMS: ReadonlyArray<AppNavItem & { to: string }> = [
   { key: "inventory", label: "Pantry", to: "/inventory" },
   { key: "products", label: "Products", to: "/products" },
   { key: "recipes", label: "Recipes", to: "/recipes" },
+  { key: "meal-plan", label: "Meal plan", to: "/meal-plan" },
 ]
 
 // The nav item a path belongs to: the longest `to` that is the path or a

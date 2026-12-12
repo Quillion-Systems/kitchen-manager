@@ -43,6 +43,10 @@ export function weekDates(start: string): string[] {
 // ---------------------------------------------------------------------------
 // Reading
 
+// How many people are in the household. The Personal / Household tabs only
+// show once there's more than one.
+export const HOUSEHOLD_SIZE_QUERY = "SELECT count(*) AS people FROM household_member"
+
 export type MealSlotRow = { id: string; name: string; position: number }
 export const MEAL_SLOTS_QUERY =
   "SELECT id, name, position FROM meal_slot ORDER BY position, lower(name)"
@@ -251,14 +255,16 @@ export type PlanPlace = {
 // what this device has.
 async function entryColumns(db: Db, form: PlanEntryForm) {
   if (form.kind === "recipe" && form.recipeId) {
-    const r = await db.getOptional<{ title: string }>("SELECT title FROM recipe WHERE id = ?", [
-      form.recipeId,
-    ])
+    const r = await db.getOptional<{ title: string; servings: number | null }>(
+      "SELECT title, servings FROM recipe WHERE id = ?",
+      [form.recipeId],
+    )
     return {
       recipe_id: form.recipeId,
       product_id: null,
       name: r?.title ?? "Recipe",
-      servings: form.servings.trim() ? Number(form.servings) : null,
+      // Left blank, it starts from the recipe's own servings.
+      servings: form.servings.trim() ? Number(form.servings) : (r?.servings ?? null),
       amount: null,
       unit_id: null,
       unit_name: null,
