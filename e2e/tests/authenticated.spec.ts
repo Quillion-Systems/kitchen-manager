@@ -7,6 +7,9 @@ test.use({ storageState: "playwright/.auth/user.json" })
 
 test("saved session renders the signed-in home", async ({ page }) => {
   await page.goto("/")
-  await expect(page.getByText(/signed in as/i)).toBeVisible()
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible()
+  // The app nav's account button (name + email), with Sign out in its menu.
+  const account = page.getByRole("button", { name: /Setup User/ })
+  await expect(account).toBeVisible()
+  await account.click()
+  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible()
 })

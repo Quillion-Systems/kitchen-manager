@@ -50,7 +50,7 @@ function SignUp() {
     <NewAuthShell
       title={<PageTitle prefix="Create" italic="account" />}
       subtitle="Save the recipes you love, plan your week, and shop from one simple list."
-      headerRight={
+      switchPrompt={
         <>
           Already have an account?{" "}
           <Link
