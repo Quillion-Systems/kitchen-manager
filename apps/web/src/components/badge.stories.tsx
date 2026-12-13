@@ -15,7 +15,7 @@ const meta: Meta<typeof Badge> = {
   args: {
     variant: "success",
     dot: true,
-    children: "Open now",
+    children: "In stock",
   },
 }
 export default meta
@@ -25,13 +25,13 @@ type Story = StoryObj<typeof Badge>
 // One story per variant. Defaults match the design's typical use: the
 // status variants (success / warning / neutral) carry a leading dot;
 // soft and primary (dietary / "tag" styles) don't.
-export const Success: Story = { args: { variant: "success", dot: true, children: "Open now" } }
+export const Success: Story = { args: { variant: "success", dot: true, children: "In stock" } }
 export const Warning: Story = {
-  args: { variant: "warning", dot: true, children: "Closing soon" },
+  args: { variant: "warning", dot: true, children: "Running low" },
 }
 export const Danger: Story = { args: { variant: "danger", dot: true, children: "Use today" } }
 export const Neutral: Story = {
-  args: { variant: "neutral", dot: true, children: "Fully booked" },
+  args: { variant: "neutral", dot: true, children: "Out of stock" },
 }
 export const Soft: Story = { args: { variant: "soft", dot: false, children: "Vegetarian" } }
 export const Primary: Story = { args: { variant: "primary", dot: false, children: "✱ Seasonal" } }
@@ -43,16 +43,16 @@ export const AllVariants: Story = {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="success" dot>
-          Open now
+          In stock
         </Badge>
         <Badge variant="warning" dot>
-          Closing soon
+          Running low
         </Badge>
         <Badge variant="danger" dot>
           Use today
         </Badge>
         <Badge variant="neutral" dot>
-          Fully booked
+          Out of stock
         </Badge>
       </div>
       <div className="flex flex-wrap items-center gap-2">

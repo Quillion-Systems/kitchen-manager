@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { useState } from "react"
 import { Radio, type RadioOption } from "./radio"
 
-// Pulled directly from the design file's RADIO section (seatOpts).
-const seatOptions: RadioOption[] = [
-  { value: "window", label: "Window", note: "Best for two" },
-  { value: "counter", label: "Counter", note: "Watch the kitchen" },
-  { value: "patio", label: "Patio", note: "Heaters on after 7" },
+// Where a new item gets stored.
+const storageOptions: RadioOption[] = [
+  { value: "fridge", label: "Fridge", note: "Keeps about a week" },
+  { value: "freezer", label: "Freezer", note: "Keeps up to 3 months" },
+  { value: "pantry", label: "Pantry", note: "Cool, dry shelf" },
 ]
 
 const meta: Meta<typeof Radio> = {
@@ -21,7 +21,7 @@ const meta: Meta<typeof Radio> = {
     ),
   ],
   args: {
-    options: seatOptions,
+    options: storageOptions,
     value: null,
     onValueChange: () => {},
   },
@@ -31,7 +31,7 @@ export default meta
 type Story = StoryObj<typeof Radio>
 
 export const Empty: Story = {}
-export const WithSelection: Story = { args: { value: "counter" } }
+export const WithSelection: Story = { args: { value: "freezer" } }
 
 export const WithoutNotes: Story = {
   args: {
@@ -47,11 +47,11 @@ export const WithoutNotes: Story = {
 export const WithDisabledOption: Story = {
   args: {
     options: [
-      { value: "window", label: "Window", note: "Best for two" },
-      { value: "counter", label: "Counter", note: "Watch the kitchen" },
-      { value: "patio", label: "Patio", note: "Heaters on after 7", disabled: true },
+      { value: "fridge", label: "Fridge", note: "Keeps about a week" },
+      { value: "freezer", label: "Freezer", note: "Full, make room first", disabled: true },
+      { value: "pantry", label: "Pantry", note: "Cool, dry shelf" },
     ],
-    value: "window",
+    value: "fridge",
   },
 }
 
@@ -59,6 +59,6 @@ export const WithDisabledOption: Story = {
 export const Interactive: Story = {
   render: () => {
     const [value, setValue] = useState<string | null>(null)
-    return <Radio options={seatOptions} value={value} onValueChange={setValue} />
+    return <Radio options={storageOptions} value={value} onValueChange={setValue} />
   },
 }

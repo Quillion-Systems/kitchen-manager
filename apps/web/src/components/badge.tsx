@@ -37,7 +37,7 @@ const dotVariants = cva("inline-block size-1.5 rounded-full", {
 export type BadgeProps = HTMLAttributes<HTMLSpanElement> &
   VariantProps<typeof badgeVariants> & {
     // Leading colored dot — used in the design file for status badges
-    // (Open now, Closing soon, Fully booked). Off by default so the dietary
+    // (In stock, Running low, Out of stock). Off by default so the dietary
     // and tag use cases don't carry an unused element.
     dot?: boolean
   }

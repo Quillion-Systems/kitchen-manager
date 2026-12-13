@@ -2,15 +2,15 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { useState } from "react"
 import { Select, type SelectOption } from "./select"
 
-const timeOptions: SelectOption[] = [
-  { value: "5:30", label: "5:30" },
-  { value: "6:00", label: "6:00" },
-  { value: "6:30", label: "6:30", note: "Full", disabled: true },
-  { value: "7:00", label: "7:00" },
-  { value: "7:30", label: "7:30" },
-  { value: "7:45", label: "7:45" },
-  { value: "8:15", label: "8:15" },
-  { value: "9:00", label: "9:00", note: "Full", disabled: true },
+const locationOptions: SelectOption[] = [
+  { value: "fridge", label: "Fridge" },
+  { value: "crisper", label: "Crisper drawer" },
+  { value: "freezer", label: "Freezer" },
+  { value: "garage-freezer", label: "Garage freezer", note: "Full", disabled: true },
+  { value: "pantry", label: "Pantry" },
+  { value: "spice-rack", label: "Spice rack" },
+  { value: "cupboard", label: "Cupboard" },
+  { value: "cellar", label: "Cellar", note: "Full", disabled: true },
 ]
 
 const meta: Meta<typeof Select> = {
@@ -30,8 +30,8 @@ const meta: Meta<typeof Select> = {
     disabled: { control: "boolean" },
   },
   args: {
-    options: timeOptions,
-    placeholder: "Choose a time",
+    options: locationOptions,
+    placeholder: "Choose a location",
     onValueChange: () => {},
     value: null,
   },
@@ -41,20 +41,20 @@ export default meta
 type Story = StoryObj<typeof Select>
 
 export const Empty: Story = {}
-export const WithSelection: Story = { args: { value: "7:00" } }
-export const Disabled: Story = { args: { disabled: true, value: "7:00" } }
+export const WithSelection: Story = { args: { value: "freezer" } }
+export const Disabled: Story = { args: { disabled: true, value: "freezer" } }
 
 // Live interaction — pick a value, see the trigger update + ✓ on the chosen
-// option. Also demonstrates that full slots stay visible but can't be picked.
+// option. Also demonstrates that full locations stay visible but can't be picked.
 export const Interactive: Story = {
   render: () => {
     const [value, setValue] = useState<string | null>(null)
     return (
       <Select
-        options={timeOptions}
+        options={locationOptions}
         value={value}
         onValueChange={setValue}
-        placeholder="Choose a time"
+        placeholder="Choose a location"
       />
     )
   },

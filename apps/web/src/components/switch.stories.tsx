@@ -22,7 +22,7 @@ const meta: Meta<typeof Switch> = {
   },
   args: {
     checked: false,
-    children: "Table reminders",
+    children: "Expiry reminders",
     onCheckedChange: () => {},
   },
 }
