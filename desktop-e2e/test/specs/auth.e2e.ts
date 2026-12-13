@@ -1,4 +1,4 @@
-import { $, expect } from "@wdio/globals"
+import { $, $$, browser } from "@wdio/globals"
 import { PASSWORD, uniqueEmail } from "../helpers"
 
 // The desktop app is the web UI wrapped by Tauri, served from tauri://localhost
@@ -8,39 +8,51 @@ import { PASSWORD, uniqueEmail } from "../helpers"
 //
 // The inputs are labelled by a wrapping <span> (no id/for), so we select on the
 // stable `autocomplete` attribute; navigation is client-side <Link> clicks.
+// The nav renders both a desktop and a mobile layout and hides one with CSS,
+// depending on the window width. Wait for the copy of an element that is
+// actually displayed, so the test works whichever layout the window gets.
+async function displayed(selector: string) {
+  return browser.waitUntil(
+    async () => {
+      for (const el of await $$(selector)) {
+        if (await el.isDisplayed()) return el
+      }
+      return false
+    },
+    { timeoutMsg: `no displayed element for ${selector}` },
+  )
+}
+
 describe("desktop auth", () => {
   it("sign up → signed in → sign out → sign in", async () => {
     const email = uniqueEmail("desktop")
 
     // Launches to the home screen, signed out: the site header offers Get started.
-    // (The window is 800px wide, so the md+ desktop header and sidebar render;
-    // the hidden mobile copies come later in the DOM, so `$` picks the visible one.)
-    await expect($("button=Get started")).toBeDisplayed()
+    await (await displayed("button=Get started")).click()
 
     // Sign up.
-    await $("button=Get started").click()
     await $('input[autocomplete="name"]').setValue("Desktop User")
     await $('input[autocomplete="email"]').setValue(email)
     await $('input[autocomplete="new-password"]').setValue(PASSWORD)
     await $('button[type="submit"]').click()
 
     // Redirected home, authenticated as the new user (bearer token stored). The
-    // app nav's account button shows their email; Sign out is in its menu.
-    await expect($(`span*=${email}`)).toBeDisplayed()
-    await $(`button*=${email}`).click()
-    await expect($("button=Sign out")).toBeDisplayed()
+    // app nav's account menu shows their email and holds Sign out.
+    await (await displayed('button[aria-haspopup="menu"]')).click()
+    await displayed(`div*=${email}`)
 
     // Sign out clears the token → back to the signed-out home.
-    await $("button=Sign out").click()
-    await expect($("button=Get started")).toBeDisplayed()
+    await (await displayed("button=Sign out")).click()
+    await (await displayed("button=Get started")).click()
 
     // Sign back in with the same account — proves the token round-trip, not just
-    // a lingering session.
-    await $("button=Sign in").click()
+    // a lingering session. From the sign-up page, the link under the form.
+    await (await displayed("a=Sign in")).click()
     await $('input[autocomplete="email"]').setValue(email)
     await $('input[autocomplete="current-password"]').setValue(PASSWORD)
     await $('button[type="submit"]').click()
 
-    await expect($(`span*=${email}`)).toBeDisplayed()
+    await (await displayed('button[aria-haspopup="menu"]')).click()
+    await displayed(`div*=${email}`)
   })
 })
