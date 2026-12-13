@@ -1,6 +1,5 @@
-import { Link } from "expo-router"
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
-import { signOut, useSession } from "../../lib/auth-client"
+import { ScrollView, StyleSheet, Text, View } from "react-native"
+import { useSession } from "../../lib/auth-client"
 
 // Home for signed-in users. Ported from the pre-router App.tsx `SignedIn`
 // component. Still hard-coded sample tasks; real task list arrives once the
@@ -20,29 +19,6 @@ export default function Home() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.authBar}>
-        <Text testID="signed-in" style={styles.authBarText} numberOfLines={1}>
-          Signed in as <Text style={styles.authBarEmail}>{session.user.email}</Text>
-        </Text>
-        <View style={styles.authBarActions}>
-          <Link href="/products" testID="products-link" style={styles.authBarLink}>
-            Products
-          </Link>
-          <Link href="/inventory" testID="inventory-link" style={styles.authBarLink}>
-            Inventory
-          </Link>
-          <Link href="/recipes" testID="recipes-link" style={styles.authBarLink}>
-            Recipes
-          </Link>
-          <Link href="/settings" testID="settings-link" style={styles.authBarLink}>
-            Settings
-          </Link>
-          <Pressable testID="sign-out" onPress={() => signOut()}>
-            <Text style={styles.authBarLink}>Sign out</Text>
-          </Pressable>
-        </View>
-      </View>
-
       <Text style={styles.brand}>Just in Thyme</Text>
       <Text style={styles.tag}>web · desktop · mobile — one stack</Text>
       <Text style={styles.eyebrow}>Native shell · signed in</Text>
@@ -66,23 +42,7 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  container: { gap: 8, padding: 24, paddingTop: 72 },
-  authBar: {
-    alignItems: "center",
-    backgroundColor: "#171717",
-    borderColor: "#262626",
-    borderRadius: 10,
-    borderWidth: 1,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  authBarText: { color: "#a3a3a3", fontSize: 13, flexShrink: 1 },
-  authBarEmail: { color: "#e5e5e5" },
-  authBarActions: { alignItems: "center", flexDirection: "row", gap: 14, marginLeft: 12 },
-  authBarLink: { color: "#a3a3a3", fontSize: 13 },
+  container: { gap: 8, padding: 24 },
   brand: { color: "#e5e5e5", fontSize: 44, fontWeight: "700" },
   tag: { color: "#a3a3a3", fontSize: 16, fontStyle: "italic", marginTop: 4 },
   eyebrow: {

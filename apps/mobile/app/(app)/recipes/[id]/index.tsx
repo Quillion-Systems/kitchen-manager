@@ -90,7 +90,7 @@ export default function RecipeScreen() {
 
 const styles = StyleSheet.create({
   root: { backgroundColor: "#0a0a0a", flex: 1 },
-  scroll: { gap: 16, padding: 24, paddingTop: 72 },
+  scroll: { gap: 16, padding: 24 },
   back: { color: "#737373", fontSize: 12, letterSpacing: 2, textTransform: "uppercase" },
   hint: { color: "#737373", fontSize: 14 },
   edit: { color: "#38bdf8", fontSize: 15 },
