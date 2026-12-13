@@ -1,4 +1,3 @@
-import { Link } from "expo-router"
 import { type ReactNode, useState } from "react"
 import {
   KeyboardAvoidingView,
@@ -30,9 +29,6 @@ export default function Settings() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Link href="/" style={styles.back}>
-          ← Just in Thyme
-        </Link>
         <Text style={styles.title}>Settings</Text>
 
         <Section title="Account">
@@ -252,13 +248,7 @@ function DangerZoneSection({ onDeleted }: { onDeleted: () => void | Promise<void
 
 const styles = StyleSheet.create({
   root: { backgroundColor: "#0a0a0a", flex: 1 },
-  scroll: { gap: 24, padding: 24, paddingTop: 72 },
-  back: {
-    color: "#737373",
-    fontSize: 12,
-    letterSpacing: 2,
-    textTransform: "uppercase",
-  },
+  scroll: { gap: 24, padding: 24 },
   title: { color: "#e5e5e5", fontSize: 24, fontWeight: "600", marginTop: 4 },
   section: {
     backgroundColor: "#171717",

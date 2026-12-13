@@ -25,7 +25,7 @@ export default function NewRecipe() {
 
 const styles = StyleSheet.create({
   root: { backgroundColor: "#0a0a0a", flex: 1 },
-  scroll: { gap: 16, padding: 24, paddingTop: 72 },
+  scroll: { gap: 16, padding: 24 },
   back: { color: "#737373", fontSize: 12, letterSpacing: 2, textTransform: "uppercase" },
   title: { color: "#e5e5e5", fontSize: 24, fontWeight: "600", marginTop: 4 },
 })

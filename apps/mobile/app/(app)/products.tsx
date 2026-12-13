@@ -13,7 +13,6 @@ import {
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { randomUUID } from "expo-crypto"
-import { Link } from "expo-router"
 import { useState } from "react"
 import {
   KeyboardAvoidingView,
@@ -71,9 +70,6 @@ export default function Products() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Link href="/" style={styles.back}>
-          ← Just in Thyme
-        </Link>
         <Text style={styles.title}>Products</Text>
 
         <View style={styles.addRow}>
@@ -252,7 +248,7 @@ function EditModal({ row, tags, onClose }: { row: ProductRow; tags: Tag[]; onClo
 
 const styles = StyleSheet.create({
   root: { backgroundColor: "#0a0a0a", flex: 1 },
-  scroll: { gap: 16, padding: 24, paddingTop: 72 },
+  scroll: { gap: 16, padding: 24 },
   back: {
     color: "#737373",
     fontSize: 12,

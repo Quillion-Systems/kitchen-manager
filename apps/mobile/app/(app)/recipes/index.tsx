@@ -33,9 +33,6 @@ export default function Recipes() {
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.scroll}>
-      <Link href="/" style={styles.back}>
-        ← Just in Thyme
-      </Link>
       <Text style={styles.title}>Recipes</Text>
       <Link href="/recipes/new" asChild>
         <Pressable accessibilityRole="button" style={styles.newButton}>
@@ -83,8 +80,7 @@ export default function Recipes() {
 
 const styles = StyleSheet.create({
   root: { backgroundColor: "#0a0a0a", flex: 1 },
-  scroll: { gap: 16, padding: 24, paddingTop: 72 },
-  back: { color: "#737373", fontSize: 12, letterSpacing: 2, textTransform: "uppercase" },
+  scroll: { gap: 16, padding: 24 },
   title: { color: "#e5e5e5", fontSize: 24, fontWeight: "600", marginTop: 4 },
   newButton: {
     alignSelf: "flex-start",

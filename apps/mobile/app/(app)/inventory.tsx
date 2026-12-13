@@ -202,9 +202,6 @@ export default function Inventory() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Link href="/" style={styles.back}>
-          ← Just in Thyme
-        </Link>
         <Text style={styles.title}>Inventory</Text>
 
         {products.length === 0 ? (
@@ -631,7 +628,7 @@ function PickerField({
 
 const styles = StyleSheet.create({
   root: { backgroundColor: "#0a0a0a", flex: 1 },
-  scroll: { gap: 16, padding: 24, paddingTop: 72 },
+  scroll: { gap: 16, padding: 24 },
   back: {
     color: "#737373",
     fontSize: 12,
