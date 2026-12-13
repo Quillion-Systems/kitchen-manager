@@ -18,8 +18,7 @@ import {
   type TagRow,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
-import { type FormEvent, useEffect, useState } from "react"
-import { PowerSyncProvider } from "#/lib/powersync/provider"
+import { type FormEvent, useState } from "react"
 
 const inputClass =
   "rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 outline-none focus:border-sky-500"
@@ -27,25 +26,17 @@ const inputClass =
 // Household-wide settings: the currency prices are entered in, where things
 // are kept, and product and recipe tags. Reads and writes the local PowerSync database, so it works offline.
 export function HouseholdSettings() {
-  // PowerSync (wa-sqlite) can't run during SSR.
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
-
   return (
     <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-6">
       <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-neutral-400">
         Household
       </h2>
-      {mounted ? (
-        <PowerSyncProvider>
-          <div className="space-y-6">
-            <CurrencyField />
-            <Locations />
-            <Tags kind="product" />
-            <Tags kind="recipe" />
-          </div>
-        </PowerSyncProvider>
-      ) : null}
+      <div className="space-y-6">
+        <CurrencyField />
+        <Locations />
+        <Tags kind="product" />
+        <Tags kind="recipe" />
+      </div>
     </section>
   )
 }

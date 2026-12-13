@@ -3,23 +3,16 @@ import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { type FormEvent, type ReactNode, useEffect, useState } from "react"
-import { AppNav, type AppNavItem } from "#/components/app-nav"
+import { AppShell } from "#/components/app-shell"
 import { SiteHeader } from "#/components/site-header"
-import { signOut, useSession } from "#/lib/auth-client"
+import { useSession } from "#/lib/auth-client"
 import { PowerSyncProvider } from "#/lib/powersync/provider"
 
 export const Route = createFileRoute("/")({ component: Home })
 
-// Main destinations in the signed-in app nav. `to` is the route each opens.
-const NAV_ITEMS: ReadonlyArray<AppNavItem & { to: string }> = [
-  { key: "home", label: "Home", to: "/" },
-  { key: "inventory", label: "Pantry", to: "/inventory" },
-  { key: "products", label: "Products", to: "/products" },
-  { key: "recipes", label: "Recipes", to: "/recipes" },
-]
-
-// Signed in: the design system's AppNav (sidebar on desktop, tab bar on
-// mobile) wraps the page. Signed out: the marketing SiteHeader.
+// Signed in: the app shell (the same nav every signed-in page has). Signed
+// out: the marketing SiteHeader. Home isn't under routes/_app because signed-out
+// visitors see it too.
 function NavShell({ children }: { children: ReactNode }) {
   const { data: session, isPending } = useSession()
   const navigate = useNavigate()
@@ -41,34 +34,7 @@ function NavShell({ children }: { children: ReactNode }) {
     )
   }
 
-  const { user } = session
-  return (
-    <AppNav
-      items={NAV_ITEMS}
-      activeKey="home"
-      onNavigate={(item) => {
-        const target = NAV_ITEMS.find((i) => i.key === item.key)
-        if (target) navigate({ to: target.to })
-      }}
-      user={{ email: user.email, name: user.name || undefined }}
-      onSettingsSelect={() => navigate({ to: "/settings" })}
-      onSignOut={() => signOut()}
-      accountActions={
-        user.role === "admin"
-          ? [
-              {
-                key: "admin",
-                label: "Admin console",
-                tone: "warning",
-                onSelect: () => navigate({ to: "/admin" }),
-              },
-            ]
-          : []
-      }
-    >
-      {children}
-    </AppNav>
-  )
+  return <AppShell user={session.user}>{children}</AppShell>
 }
 
 // Live calls against the tRPC API — proves the client/server + auth context are

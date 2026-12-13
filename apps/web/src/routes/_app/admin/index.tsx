@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { AdminShell } from "#/lib/admin-shell"
 
-export const Route = createFileRoute("/admin/")({ component: AdminHome })
+export const Route = createFileRoute("/_app/admin/")({ component: AdminHome })
 
 // Landing page for the admin dashboard. Just a directory of the sub-surfaces
 // today (only Users lands in this PR); grows into a proper "operations

@@ -12,57 +12,20 @@ import {
   toProductForm,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
-import { createFileRoute, Link } from "@tanstack/react-router"
-import { type FormEvent, useEffect, useState } from "react"
+import { createFileRoute } from "@tanstack/react-router"
+import { type FormEvent, useState } from "react"
+import { Page } from "#/components/page"
 import { ProductDetailsFields } from "#/components/product-details-fields"
 import { ProductUnitsDialog } from "#/components/product-units-dialog"
 import { TagChips, TagFilter } from "#/components/tags"
-import { useSession } from "#/lib/auth-client"
-import { PowerSyncProvider } from "#/lib/powersync/provider"
 
-export const Route = createFileRoute("/products")({ component: Products })
+export const Route = createFileRoute("/_app/products")({ component: Products })
 
 function Products() {
   return (
-    <main className="min-h-screen bg-neutral-950 text-neutral-100">
-      <div className="mx-auto max-w-2xl px-6 py-16">
-        <Link
-          to="/"
-          className="text-xs uppercase tracking-widest text-neutral-500 hover:text-neutral-300"
-        >
-          ← Just in Thyme
-        </Link>
-        <h1 className="mt-4 mb-6 text-2xl font-semibold">Products</h1>
-        <ProductsBody />
-      </div>
-    </main>
-  )
-}
-
-// PowerSync (wa-sqlite) can't run during SSR, and there's nothing to sync
-// until we can mint a token — gate on both `mounted` and `session` before
-// mounting the provider, which owns the DB lifecycle. Same pattern as Notes.
-function ProductsBody() {
-  const { data: session, isPending } = useSession()
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
-
-  if (isPending || !mounted) return null
-  if (!session) {
-    return (
-      <p className="text-sm text-neutral-400">
-        <Link to="/sign-in" className="text-sky-400 hover:underline">
-          Sign in
-        </Link>{" "}
-        to see your household's products.
-      </p>
-    )
-  }
-
-  return (
-    <PowerSyncProvider>
+    <Page title="Products" width="max-w-2xl">
       <ProductList />
-    </PowerSyncProvider>
+    </Page>
   )
 }
 

@@ -18,20 +18,17 @@ import {
 } from "@kitchen-manager/powersync"
 import { useQuery as usePowerSyncQuery } from "@powersync/react"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { Page } from "#/components/page"
 import { RecipeView, type RecipeViewData } from "#/components/recipe-view"
-import { SignedInPage } from "#/components/signed-in-page"
 
-export const Route = createFileRoute("/recipes/$recipeId/")({ component: RecipePage })
+export const Route = createFileRoute("/_app/recipes/$recipeId/")({ component: RecipePage })
 
 function RecipePage() {
   const { recipeId } = Route.useParams()
   return (
-    <SignedInPage
-      back={{ to: "/recipes", label: "Recipes" }}
-      signedOutText="to see your household's recipes."
-    >
+    <Page back={{ to: "/recipes", label: "Recipes" }}>
       <Recipe id={recipeId} />
-    </SignedInPage>
+    </Page>
   )
 }
 

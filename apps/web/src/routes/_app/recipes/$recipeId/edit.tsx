@@ -12,21 +12,17 @@ import {
 import { usePowerSync } from "@powersync/react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
+import { Page } from "#/components/page"
 import { RecipeEditor } from "#/components/recipe-editor"
-import { SignedInPage } from "#/components/signed-in-page"
 
-export const Route = createFileRoute("/recipes/$recipeId/edit")({ component: EditRecipe })
+export const Route = createFileRoute("/_app/recipes/$recipeId/edit")({ component: EditRecipe })
 
 function EditRecipe() {
   const { recipeId } = Route.useParams()
   return (
-    <SignedInPage
-      title="Edit recipe"
-      back={{ to: `/recipes/${recipeId}`, label: "Recipe" }}
-      signedOutText="to edit this recipe."
-    >
+    <Page title="Edit recipe" back={{ to: `/recipes/${recipeId}`, label: "Recipe" }}>
       <LoadRecipe id={recipeId} />
-    </SignedInPage>
+    </Page>
   )
 }
 
