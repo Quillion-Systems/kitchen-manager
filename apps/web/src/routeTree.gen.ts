@@ -10,24 +10,29 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
-import { Route as InventoryRouteImport } from './routes/inventory'
-import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as VerifiedRouteImport } from './routes/verified'
-import { Route as AdminIndexRouteImport } from './routes/admin/index'
-import { Route as AdminUsersRouteImport } from './routes/admin/users'
-import { Route as RecipesIndexRouteImport } from './routes/recipes/index'
-import { Route as RecipesNewRouteImport } from './routes/recipes/new'
-import { Route as RecipesRecipeIdIndexRouteImport } from './routes/recipes/$recipeId/index'
-import { Route as RecipesRecipeIdEditRouteImport } from './routes/recipes/$recipeId/edit'
+import { Route as AppInventoryRouteImport } from './routes/_app/inventory'
+import { Route as AppProductsRouteImport } from './routes/_app/products'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
+import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
+import { Route as AppRecipesIndexRouteImport } from './routes/_app/recipes/index'
+import { Route as AppRecipesNewRouteImport } from './routes/_app/recipes/new'
+import { Route as AppRecipesRecipeIdIndexRouteImport } from './routes/_app/recipes/$recipeId/index'
+import { Route as AppRecipesRecipeIdEditRouteImport } from './routes/_app/recipes/$recipeId/edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -35,24 +40,9 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InventoryRoute = InventoryRouteImport.update({
-  id: '/inventory',
-  path: '/inventory',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProductsRoute = ProductsRouteImport.update({
-  id: '/products',
-  path: '/products',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -70,101 +60,117 @@ const VerifiedRoute = VerifiedRouteImport.update({
   path: '/verified',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
+const AppInventoryRoute = AppInventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProductsRoute = AppProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
   id: '/admin/',
   path: '/admin/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const AdminUsersRoute = AdminUsersRouteImport.update({
+const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
   id: '/admin/users',
   path: '/admin/users',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const RecipesIndexRoute = RecipesIndexRouteImport.update({
+const AppRecipesIndexRoute = AppRecipesIndexRouteImport.update({
   id: '/recipes/',
   path: '/recipes/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const RecipesNewRoute = RecipesNewRouteImport.update({
+const AppRecipesNewRoute = AppRecipesNewRouteImport.update({
   id: '/recipes/new',
   path: '/recipes/new',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const RecipesRecipeIdIndexRoute = RecipesRecipeIdIndexRouteImport.update({
+const AppRecipesRecipeIdIndexRoute = AppRecipesRecipeIdIndexRouteImport.update({
   id: '/recipes/$recipeId/',
   path: '/recipes/$recipeId/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const RecipesRecipeIdEditRoute = RecipesRecipeIdEditRouteImport.update({
+const AppRecipesRecipeIdEditRoute = AppRecipesRecipeIdEditRouteImport.update({
   id: '/recipes/$recipeId/edit',
   path: '/recipes/$recipeId/edit',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
-  '/inventory': typeof InventoryRoute
-  '/products': typeof ProductsRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/settings': typeof SettingsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/verified': typeof VerifiedRoute
-  '/admin/users': typeof AdminUsersRoute
-  '/recipes/new': typeof RecipesNewRoute
-  '/admin/': typeof AdminIndexRoute
-  '/recipes/': typeof RecipesIndexRoute
-  '/recipes/$recipeId/edit': typeof RecipesRecipeIdEditRoute
-  '/recipes/$recipeId/': typeof RecipesRecipeIdIndexRoute
+  '/inventory': typeof AppInventoryRoute
+  '/products': typeof AppProductsRoute
+  '/settings': typeof AppSettingsRoute
+  '/admin/users': typeof AppAdminUsersRoute
+  '/recipes/new': typeof AppRecipesNewRoute
+  '/admin/': typeof AppAdminIndexRoute
+  '/recipes/': typeof AppRecipesIndexRoute
+  '/recipes/$recipeId/edit': typeof AppRecipesRecipeIdEditRoute
+  '/recipes/$recipeId/': typeof AppRecipesRecipeIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
-  '/inventory': typeof InventoryRoute
-  '/products': typeof ProductsRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/settings': typeof SettingsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/verified': typeof VerifiedRoute
-  '/admin/users': typeof AdminUsersRoute
-  '/recipes/new': typeof RecipesNewRoute
-  '/admin': typeof AdminIndexRoute
-  '/recipes': typeof RecipesIndexRoute
-  '/recipes/$recipeId/edit': typeof RecipesRecipeIdEditRoute
-  '/recipes/$recipeId': typeof RecipesRecipeIdIndexRoute
+  '/inventory': typeof AppInventoryRoute
+  '/products': typeof AppProductsRoute
+  '/settings': typeof AppSettingsRoute
+  '/admin/users': typeof AppAdminUsersRoute
+  '/recipes/new': typeof AppRecipesNewRoute
+  '/admin': typeof AppAdminIndexRoute
+  '/recipes': typeof AppRecipesIndexRoute
+  '/recipes/$recipeId/edit': typeof AppRecipesRecipeIdEditRoute
+  '/recipes/$recipeId': typeof AppRecipesRecipeIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
-  '/inventory': typeof InventoryRoute
-  '/products': typeof ProductsRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/settings': typeof SettingsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/verified': typeof VerifiedRoute
-  '/admin/users': typeof AdminUsersRoute
-  '/recipes/new': typeof RecipesNewRoute
-  '/admin/': typeof AdminIndexRoute
-  '/recipes/': typeof RecipesIndexRoute
-  '/recipes/$recipeId/edit': typeof RecipesRecipeIdEditRoute
-  '/recipes/$recipeId/': typeof RecipesRecipeIdIndexRoute
+  '/_app/inventory': typeof AppInventoryRoute
+  '/_app/products': typeof AppProductsRoute
+  '/_app/settings': typeof AppSettingsRoute
+  '/_app/admin/users': typeof AppAdminUsersRoute
+  '/_app/recipes/new': typeof AppRecipesNewRoute
+  '/_app/admin/': typeof AppAdminIndexRoute
+  '/_app/recipes/': typeof AppRecipesIndexRoute
+  '/_app/recipes/$recipeId/edit': typeof AppRecipesRecipeIdEditRoute
+  '/_app/recipes/$recipeId/': typeof AppRecipesRecipeIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/forgot-password'
-    | '/inventory'
-    | '/products'
     | '/reset-password'
-    | '/settings'
     | '/sign-in'
     | '/sign-up'
     | '/verified'
+    | '/inventory'
+    | '/products'
+    | '/settings'
     | '/admin/users'
     | '/recipes/new'
     | '/admin/'
@@ -175,13 +181,13 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/forgot-password'
-    | '/inventory'
-    | '/products'
     | '/reset-password'
-    | '/settings'
     | '/sign-in'
     | '/sign-up'
     | '/verified'
+    | '/inventory'
+    | '/products'
+    | '/settings'
     | '/admin/users'
     | '/recipes/new'
     | '/admin'
@@ -191,38 +197,31 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/_app'
     | '/forgot-password'
-    | '/inventory'
-    | '/products'
     | '/reset-password'
-    | '/settings'
     | '/sign-in'
     | '/sign-up'
     | '/verified'
-    | '/admin/users'
-    | '/recipes/new'
-    | '/admin/'
-    | '/recipes/'
-    | '/recipes/$recipeId/edit'
-    | '/recipes/$recipeId/'
+    | '/_app/inventory'
+    | '/_app/products'
+    | '/_app/settings'
+    | '/_app/admin/users'
+    | '/_app/recipes/new'
+    | '/_app/admin/'
+    | '/_app/recipes/'
+    | '/_app/recipes/$recipeId/edit'
+    | '/_app/recipes/$recipeId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
-  InventoryRoute: typeof InventoryRoute
-  ProductsRoute: typeof ProductsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  SettingsRoute: typeof SettingsRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   VerifiedRoute: typeof VerifiedRoute
-  AdminUsersRoute: typeof AdminUsersRoute
-  RecipesNewRoute: typeof RecipesNewRoute
-  AdminIndexRoute: typeof AdminIndexRoute
-  RecipesIndexRoute: typeof RecipesIndexRoute
-  RecipesRecipeIdEditRoute: typeof RecipesRecipeIdEditRoute
-  RecipesRecipeIdIndexRoute: typeof RecipesRecipeIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -234,6 +233,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forgot-password': {
       id: '/forgot-password'
       path: '/forgot-password'
@@ -241,32 +247,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/inventory': {
-      id: '/inventory'
-      path: '/inventory'
-      fullPath: '/inventory'
-      preLoaderRoute: typeof InventoryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/products': {
-      id: '/products'
-      path: '/products'
-      fullPath: '/products'
-      preLoaderRoute: typeof ProductsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in': {
@@ -290,67 +275,106 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VerifiedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/': {
-      id: '/admin/'
+    '/_app/inventory': {
+      id: '/_app/inventory'
+      path: '/inventory'
+      fullPath: '/inventory'
+      preLoaderRoute: typeof AppInventoryRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/products': {
+      id: '/_app/products'
+      path: '/products'
+      fullPath: '/products'
+      preLoaderRoute: typeof AppProductsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/admin/': {
+      id: '/_app/admin/'
       path: '/admin'
       fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppAdminIndexRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/admin/users': {
-      id: '/admin/users'
+    '/_app/admin/users': {
+      id: '/_app/admin/users'
       path: '/admin/users'
       fullPath: '/admin/users'
-      preLoaderRoute: typeof AdminUsersRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppAdminUsersRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/recipes/': {
-      id: '/recipes/'
+    '/_app/recipes/': {
+      id: '/_app/recipes/'
       path: '/recipes'
       fullPath: '/recipes/'
-      preLoaderRoute: typeof RecipesIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppRecipesIndexRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/recipes/new': {
-      id: '/recipes/new'
+    '/_app/recipes/new': {
+      id: '/_app/recipes/new'
       path: '/recipes/new'
       fullPath: '/recipes/new'
-      preLoaderRoute: typeof RecipesNewRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppRecipesNewRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/recipes/$recipeId/': {
-      id: '/recipes/$recipeId/'
+    '/_app/recipes/$recipeId/': {
+      id: '/_app/recipes/$recipeId/'
       path: '/recipes/$recipeId'
       fullPath: '/recipes/$recipeId/'
-      preLoaderRoute: typeof RecipesRecipeIdIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppRecipesRecipeIdIndexRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/recipes/$recipeId/edit': {
-      id: '/recipes/$recipeId/edit'
+    '/_app/recipes/$recipeId/edit': {
+      id: '/_app/recipes/$recipeId/edit'
       path: '/recipes/$recipeId/edit'
       fullPath: '/recipes/$recipeId/edit'
-      preLoaderRoute: typeof RecipesRecipeIdEditRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppRecipesRecipeIdEditRouteImport
+      parentRoute: typeof AppRoute
     }
   }
 }
 
+interface AppRouteChildren {
+  AppInventoryRoute: typeof AppInventoryRoute
+  AppProductsRoute: typeof AppProductsRoute
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppAdminUsersRoute: typeof AppAdminUsersRoute
+  AppRecipesNewRoute: typeof AppRecipesNewRoute
+  AppAdminIndexRoute: typeof AppAdminIndexRoute
+  AppRecipesIndexRoute: typeof AppRecipesIndexRoute
+  AppRecipesRecipeIdEditRoute: typeof AppRecipesRecipeIdEditRoute
+  AppRecipesRecipeIdIndexRoute: typeof AppRecipesRecipeIdIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppInventoryRoute: AppInventoryRoute,
+  AppProductsRoute: AppProductsRoute,
+  AppSettingsRoute: AppSettingsRoute,
+  AppAdminUsersRoute: AppAdminUsersRoute,
+  AppRecipesNewRoute: AppRecipesNewRoute,
+  AppAdminIndexRoute: AppAdminIndexRoute,
+  AppRecipesIndexRoute: AppRecipesIndexRoute,
+  AppRecipesRecipeIdEditRoute: AppRecipesRecipeIdEditRoute,
+  AppRecipesRecipeIdIndexRoute: AppRecipesRecipeIdIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
-  InventoryRoute: InventoryRoute,
-  ProductsRoute: ProductsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  SettingsRoute: SettingsRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   VerifiedRoute: VerifiedRoute,
-  AdminUsersRoute: AdminUsersRoute,
-  RecipesNewRoute: RecipesNewRoute,
-  AdminIndexRoute: AdminIndexRoute,
-  RecipesIndexRoute: RecipesIndexRoute,
-  RecipesRecipeIdEditRoute: RecipesRecipeIdEditRoute,
-  RecipesRecipeIdIndexRoute: RecipesRecipeIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,53 +1,21 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { type FormEvent, useState } from "react"
 import { HouseholdSettings } from "#/components/household-settings"
+import { Page } from "#/components/page"
 import { changePassword, deleteUser, useSession } from "#/lib/auth-client"
-import { AuthShell, PasswordField } from "./sign-up"
+import { PasswordField } from "../sign-up"
 
-export const Route = createFileRoute("/settings")({ component: Settings })
+export const Route = createFileRoute("/_app/settings")({ component: Settings })
 
 function Settings() {
   const navigate = useNavigate()
-  const { data: session, isPending } = useSession()
-
-  // Guard: /settings is signed-in only. On direct visit while signed out, bounce
-  // to /sign-in. useSession is client-only, so honor its loading state to avoid
-  // a hydration flicker.
-  if (isPending) {
-    return (
-      <AuthShell title="Settings" footer={null}>
-        <p className="text-sm text-neutral-500">…</p>
-      </AuthShell>
-    )
-  }
-  if (!session) {
-    return (
-      <AuthShell
-        title="Settings"
-        footer={
-          <Link to="/sign-in" className="text-sky-400 hover:underline">
-            Sign in to continue
-          </Link>
-        }
-      >
-        <p className="text-sm text-neutral-400">You need to be signed in to change settings.</p>
-      </AuthShell>
-    )
-  }
+  const { data: session } = useSession()
+  // The app shell only renders pages once there's a session.
+  if (!session) return null
 
   return (
-    <main className="min-h-screen bg-neutral-950 text-neutral-100">
-      <div className="mx-auto max-w-2xl space-y-8 px-6 py-16">
-        <div>
-          <Link
-            to="/"
-            className="text-xs uppercase tracking-widest text-neutral-500 hover:text-neutral-300"
-          >
-            ← Just in Thyme
-          </Link>
-          <h1 className="mt-4 text-2xl font-semibold">Settings</h1>
-        </div>
-
+    <Page title="Settings" width="max-w-2xl">
+      <div className="space-y-8">
         <Section title="Account">
           <Row label="Name">
             <span className="text-neutral-100">{session.user.name}</span>
@@ -67,7 +35,7 @@ function Settings() {
           }}
         />
       </div>
-    </main>
+    </Page>
   )
 }
 

@@ -3,7 +3,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react"
 import { AdminShell } from "#/lib/admin-shell"
 import { authClient, resendVerificationEmail, useSession } from "#/lib/auth-client"
 
-export const Route = createFileRoute("/admin/users")({ component: AdminUsers })
+export const Route = createFileRoute("/_app/admin/users")({ component: AdminUsers })
 
 // Row shape the Better Auth admin plugin returns from listUsers. Kept as a
 // type here (rather than derived) so a Better Auth response shape change

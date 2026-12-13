@@ -38,54 +38,21 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { type FormEvent, useEffect, useState } from "react"
 import { BarcodeScanDialog } from "#/components/barcode-scan-dialog"
 import { amountText, HistoryDialog, UseDialog } from "#/components/inventory-history"
+import { Page } from "#/components/page"
 import { ProductUnitsDialog } from "#/components/product-units-dialog"
 import { TagFilter } from "#/components/tags"
 import { useSession } from "#/lib/auth-client"
-import { PowerSyncProvider } from "#/lib/powersync/provider"
 
-export const Route = createFileRoute("/inventory")({ component: Inventory })
+export const Route = createFileRoute("/_app/inventory")({ component: Inventory })
 
 function Inventory() {
+  const { data: session } = useSession()
+  // The app shell only renders pages once there's a session.
+  if (!session) return null
   return (
-    <main className="min-h-screen bg-neutral-950 text-neutral-100">
-      <div className="mx-auto max-w-5xl px-6 py-16">
-        <Link
-          to="/"
-          className="text-xs uppercase tracking-widest text-neutral-500 hover:text-neutral-300"
-        >
-          ← Just in Thyme
-        </Link>
-        <h1 className="mt-4 mb-6 text-2xl font-semibold">Inventory</h1>
-        <InventoryBody />
-      </div>
-    </main>
-  )
-}
-
-// PowerSync (wa-sqlite) can't run during SSR, and there's nothing to sync
-// until we can mint a token — gate on both `mounted` and `session` before
-// mounting the provider, which owns the DB lifecycle. Same pattern as products.
-function InventoryBody() {
-  const { data: session, isPending } = useSession()
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
-
-  if (isPending || !mounted) return null
-  if (!session) {
-    return (
-      <p className="text-sm text-neutral-400">
-        <Link to="/sign-in" className="text-sky-400 hover:underline">
-          Sign in
-        </Link>{" "}
-        to see your household's inventory.
-      </p>
-    )
-  }
-
-  return (
-    <PowerSyncProvider>
+    <Page title="Inventory" width="max-w-5xl">
       <InventoryList userId={session.user.id} />
-    </PowerSyncProvider>
+    </Page>
   )
 }
 

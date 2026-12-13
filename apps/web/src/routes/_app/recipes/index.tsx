@@ -13,16 +13,16 @@ import {
 import { useQuery as usePowerSyncQuery } from "@powersync/react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useState } from "react"
-import { SignedInPage } from "#/components/signed-in-page"
+import { Page } from "#/components/page"
 import { TagChips, TagFilter } from "#/components/tags"
 
-export const Route = createFileRoute("/recipes/")({ component: Recipes })
+export const Route = createFileRoute("/_app/recipes/")({ component: Recipes })
 
 function Recipes() {
   return (
-    <SignedInPage title="Recipes" signedOutText="to see your household's recipes.">
+    <Page title="Recipes">
       <RecipeList />
-    </SignedInPage>
+    </Page>
   )
 }
 
