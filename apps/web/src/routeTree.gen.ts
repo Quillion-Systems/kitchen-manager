@@ -17,6 +17,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as VerifiedRouteImport } from './routes/verified'
 import { Route as AppInventoryRouteImport } from './routes/_app/inventory'
+import { Route as AppMealPlanRouteImport } from './routes/_app/meal-plan'
 import { Route as AppProductsRouteImport } from './routes/_app/products'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
@@ -63,6 +64,11 @@ const VerifiedRoute = VerifiedRouteImport.update({
 const AppInventoryRoute = AppInventoryRouteImport.update({
   id: '/inventory',
   path: '/inventory',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMealPlanRoute = AppMealPlanRouteImport.update({
+  id: '/meal-plan',
+  path: '/meal-plan',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProductsRoute = AppProductsRouteImport.update({
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/sign-up': typeof SignUpRoute
   '/verified': typeof VerifiedRoute
   '/inventory': typeof AppInventoryRoute
+  '/meal-plan': typeof AppMealPlanRoute
   '/products': typeof AppProductsRoute
   '/settings': typeof AppSettingsRoute
   '/admin/users': typeof AppAdminUsersRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/sign-up': typeof SignUpRoute
   '/verified': typeof VerifiedRoute
   '/inventory': typeof AppInventoryRoute
+  '/meal-plan': typeof AppMealPlanRoute
   '/products': typeof AppProductsRoute
   '/settings': typeof AppSettingsRoute
   '/admin/users': typeof AppAdminUsersRoute
@@ -150,6 +158,7 @@ export interface FileRoutesById {
   '/sign-up': typeof SignUpRoute
   '/verified': typeof VerifiedRoute
   '/_app/inventory': typeof AppInventoryRoute
+  '/_app/meal-plan': typeof AppMealPlanRoute
   '/_app/products': typeof AppProductsRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
@@ -169,6 +178,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/verified'
     | '/inventory'
+    | '/meal-plan'
     | '/products'
     | '/settings'
     | '/admin/users'
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/verified'
     | '/inventory'
+    | '/meal-plan'
     | '/products'
     | '/settings'
     | '/admin/users'
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/verified'
     | '/_app/inventory'
+    | '/_app/meal-plan'
     | '/_app/products'
     | '/_app/settings'
     | '/_app/admin/users'
@@ -282,6 +294,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInventoryRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/meal-plan': {
+      id: '/_app/meal-plan'
+      path: '/meal-plan'
+      fullPath: '/meal-plan'
+      preLoaderRoute: typeof AppMealPlanRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/products': {
       id: '/_app/products'
       path: '/products'
@@ -343,6 +362,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppInventoryRoute: typeof AppInventoryRoute
+  AppMealPlanRoute: typeof AppMealPlanRoute
   AppProductsRoute: typeof AppProductsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
@@ -355,6 +375,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppInventoryRoute: AppInventoryRoute,
+  AppMealPlanRoute: AppMealPlanRoute,
   AppProductsRoute: AppProductsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,

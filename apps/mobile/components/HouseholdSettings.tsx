@@ -1,15 +1,21 @@
 import {
   addLocation,
+  addSlot,
   CURRENCIES,
   deleteLocation,
+  deleteSlot,
   deleteTag,
   HOUSEHOLD_QUERY,
   type HouseholdRow,
   LOCATIONS_QUERY,
   type LocationRow,
+  MEAL_SLOTS_QUERY,
+  type MealSlotRow,
   mergeTags,
+  moveSlot,
   RECIPE_TAGS_QUERY,
   renameLocation,
+  renameSlot,
   renameTag,
   setCurrency,
   TAG_NAME_MAX,
@@ -20,10 +26,19 @@ import {
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { randomUUID } from "expo-crypto"
 import { useState } from "react"
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native"
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native"
 
 // Household-wide settings: the currency prices are entered in, where things
-// are kept, and product tags. Reads and writes the local PowerSync database, so it works offline.
+// are kept, meal plan slots, and product and recipe tags. Reads and writes the local PowerSync database, so it works offline.
 export function HouseholdSettings() {
   return (
     <View style={styles.section}>
@@ -31,6 +46,7 @@ export function HouseholdSettings() {
       <View style={styles.body}>
         <CurrencyField />
         <Locations />
+        <MealSlots />
         <Tags kind="product" />
         <Tags kind="recipe" />
       </View>
@@ -188,6 +204,152 @@ function LocationItem({
           onPress={() => deleteLocation(db, location.id)}
           hitSlop={8}
           accessibilityLabel={`Delete ${location.name}`}
+        >
+          <Text style={styles.delete}>✕</Text>
+        </Pressable>
+      </View>
+    </View>
+  )
+}
+
+// The meal plan's slots ("Breakfast", "Dinner"): add, rename, reorder,
+// delete. "Other" is always there and isn't listed.
+function MealSlots() {
+  const db = usePowerSync()
+  const { data: slots } = usePowerSyncQuery<MealSlotRow>(MEAL_SLOTS_QUERY)
+  const [name, setName] = useState("")
+  const [error, setError] = useState<string | null>(null)
+
+  async function add() {
+    const problem = await addSlot(db, name, slots)
+    setError(problem)
+    if (!problem) setName("")
+  }
+
+  return (
+    <View style={styles.body}>
+      <Text style={styles.label}>Meals</Text>
+      {slots.length === 0 ? (
+        <Text style={styles.hint}>No meals: each day of the meal plan is one plain list.</Text>
+      ) : null}
+      {slots.map((slot, index) => (
+        <MealSlotItem key={slot.id} slot={slot} slots={slots} index={index} onError={setError} />
+      ))}
+      <View style={styles.addRow}>
+        <TextInput
+          style={[styles.input, { flex: 1 }]}
+          value={name}
+          onChangeText={setName}
+          placeholder="Add a meal, e.g. Brunch"
+          placeholderTextColor="#525252"
+          accessibilityLabel="New meal name"
+          onSubmitEditing={add}
+        />
+        <Pressable
+          onPress={add}
+          disabled={!name.trim()}
+          style={[styles.addButton, !name.trim() && styles.dim]}
+        >
+          <Text style={styles.addButtonText}>Add</Text>
+        </Pressable>
+      </View>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Text style={styles.hint}>
+        The meal plan splits each day into these, plus "Other". Deleting one moves what's planned in
+        it to Other.
+      </Text>
+    </View>
+  )
+}
+
+function MealSlotItem({
+  slot,
+  slots,
+  index,
+  onError,
+}: {
+  slot: MealSlotRow
+  slots: MealSlotRow[]
+  index: number
+  onError: (message: string | null) => void
+}) {
+  const db = usePowerSync()
+  const [draft, setDraft] = useState<string | null>(null)
+
+  async function save() {
+    if (draft === null) return
+    const problem = await renameSlot(db, slot.id, draft, slots)
+    onError(problem)
+    if (!problem) setDraft(null)
+  }
+
+  function confirmDelete() {
+    Alert.alert(`Delete "${slot.name}"?`, "What's planned in it moves to Other.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => deleteSlot(db, slot.id) },
+    ])
+  }
+
+  if (draft !== null) {
+    return (
+      <View style={styles.addRow}>
+        <TextInput
+          style={[styles.input, { flex: 1 }]}
+          value={draft}
+          onChangeText={setDraft}
+          autoFocus
+          accessibilityLabel={`New name for meal ${slot.name}`}
+          onSubmitEditing={save}
+        />
+        <Pressable onPress={save} hitSlop={8}>
+          <Text style={styles.link}>Save</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            setDraft(null)
+            onError(null)
+          }}
+          hitSlop={8}
+        >
+          <Text style={styles.muted}>Cancel</Text>
+        </Pressable>
+      </View>
+    )
+  }
+
+  const first = index === 0
+  const last = index === slots.length - 1
+  return (
+    <View style={styles.item}>
+      <Text style={styles.text}>{slot.name}</Text>
+      <View style={styles.itemActions}>
+        <Pressable
+          disabled={first}
+          onPress={() => moveSlot(db, slots, index, -1)}
+          hitSlop={8}
+          accessibilityLabel={`Move meal ${slot.name} up`}
+        >
+          <Text style={[styles.muted, first && styles.dim]}>↑</Text>
+        </Pressable>
+        <Pressable
+          disabled={last}
+          onPress={() => moveSlot(db, slots, index, 1)}
+          hitSlop={8}
+          accessibilityLabel={`Move meal ${slot.name} down`}
+        >
+          <Text style={[styles.muted, last && styles.dim]}>↓</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setDraft(slot.name)}
+          hitSlop={8}
+          accessibilityLabel={`Rename meal ${slot.name}`}
+        >
+          <Text style={styles.muted}>Rename</Text>
+        </Pressable>
+        <Pressable
+          onPress={confirmDelete}
+          hitSlop={8}
+          accessibilityLabel={`Delete meal ${slot.name}`}
         >
           <Text style={styles.delete}>✕</Text>
         </Pressable>

@@ -199,6 +199,11 @@ const recipe_tag_link = new Table({
   created_at: column.text,
 })
 
+// Who's in the signed-in user's household (ids only).
+const household_member = new Table({
+  user_id: column.text,
+})
+
 // The household's meal slots, in order ("Breakfast", "Dinner").
 const meal_slot = new Table({
   name: column.text,
@@ -241,6 +246,7 @@ const household = new Table({
 
 export const AppSchema = new Schema({
   household,
+  household_member,
   location,
   notes,
   brand,

@@ -1,4 +1,4 @@
-export { MEAL_PLAN_LIMITS, RECIPE_LIMITS } from "@kitchen-manager/validation"
+export { MEAL_PLAN_LIMITS, planDateSchema, RECIPE_LIMITS } from "@kitchen-manager/validation"
 export { createConnector, type FetchCredentials } from "./connector"
 export {
   AMOUNT_EVENTS_QUERY,
@@ -58,6 +58,7 @@ export {
   deleteSlot,
   emptyPlanEntryForm,
   HOUSEHOLD_PLAN_QUERY,
+  HOUSEHOLD_SIZE_QUERY,
   MEAL_SLOTS_QUERY,
   type MealSlotRow,
   movePlanEntry,
