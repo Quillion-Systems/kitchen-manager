@@ -6,8 +6,8 @@ export type BadgeVariant = "success" | "warning" | "danger" | "neutral" | "soft"
 
 export type BadgeProps = {
   variant?: BadgeVariant
-  // Leading colored dot — used by the status variants (Open now, Closing soon,
-  // Fully booked). Off by default so dietary/tag uses don't carry it.
+  // Leading colored dot — used by the status variants (In stock, Running low,
+  // Out of stock). Off by default so dietary/tag uses don't carry it.
   dot?: boolean
   children: ReactNode
 }

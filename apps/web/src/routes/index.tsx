@@ -1,81 +1,73 @@
 import { useTRPC } from "@kitchen-manager/api-client"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute, Link } from "@tanstack/react-router"
-import { type FormEvent, useEffect, useState } from "react"
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
+import { type FormEvent, type ReactNode, useEffect, useState } from "react"
+import { AppNav, type AppNavItem } from "#/components/app-nav"
+import { SiteHeader } from "#/components/site-header"
 import { signOut, useSession } from "#/lib/auth-client"
 import { PowerSyncProvider } from "#/lib/powersync/provider"
 
 export const Route = createFileRoute("/")({ component: Home })
 
-function AuthBar() {
-  const { data: session, isPending } = useSession()
+// Main destinations in the signed-in app nav. `to` is the route each opens.
+const NAV_ITEMS: ReadonlyArray<AppNavItem & { to: string }> = [
+  { key: "home", label: "Home", to: "/" },
+  { key: "inventory", label: "Pantry", to: "/inventory" },
+  { key: "products", label: "Products", to: "/products" },
+  { key: "recipes", label: "Recipes", to: "/recipes" },
+]
 
+// Signed in: the design system's AppNav (sidebar on desktop, tab bar on
+// mobile) wraps the page. Signed out: the marketing SiteHeader.
+function NavShell({ children }: { children: ReactNode }) {
+  const { data: session, isPending } = useSession()
+  const navigate = useNavigate()
+
+  if (isPending) {
+    return <div className="min-h-screen bg-background" />
+  }
+
+  if (!session) {
+    return (
+      <div className="min-h-screen bg-background px-4 py-4 sm:px-6">
+        <SiteHeader
+          links={[]}
+          onSecondaryAction={() => navigate({ to: "/sign-in" })}
+          onPrimaryAction={() => navigate({ to: "/sign-up" })}
+        />
+        <div className="mx-auto mt-8 max-w-5xl">{children}</div>
+      </div>
+    )
+  }
+
+  const { user } = session
   return (
-    <div className="mb-8 flex items-center justify-between rounded-lg border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm">
-      {isPending ? (
-        <span className="text-neutral-500">…</span>
-      ) : session ? (
-        <>
-          <span className="text-neutral-400">
-            Signed in as <span className="text-neutral-100">{session.user.email}</span>
-          </span>
-          <span className="flex gap-2">
-            <Link
-              to="/products"
-              className="rounded-md border border-neutral-700 px-3 py-1 text-neutral-300 transition hover:border-neutral-500 hover:text-neutral-100"
-            >
-              Products
-            </Link>
-            <Link
-              to="/inventory"
-              className="rounded-md border border-neutral-700 px-3 py-1 text-neutral-300 transition hover:border-neutral-500 hover:text-neutral-100"
-            >
-              Inventory
-            </Link>
-            <Link
-              to="/recipes"
-              className="rounded-md border border-neutral-700 px-3 py-1 text-neutral-300 transition hover:border-neutral-500 hover:text-neutral-100"
-            >
-              Recipes
-            </Link>
-            <Link
-              to="/settings"
-              className="rounded-md border border-neutral-700 px-3 py-1 text-neutral-300 transition hover:border-neutral-500 hover:text-neutral-100"
-            >
-              Settings
-            </Link>
-            {session.user.role === "admin" && (
-              <Link
-                to="/admin"
-                className="rounded-md border border-amber-800 bg-amber-950/40 px-3 py-1 text-amber-300 transition hover:border-amber-700 hover:text-amber-200"
-              >
-                Admin
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={() => signOut()}
-              className="rounded-md border border-neutral-700 px-3 py-1 text-neutral-300 transition hover:border-neutral-500 hover:text-neutral-100"
-            >
-              Sign out
-            </button>
-          </span>
-        </>
-      ) : (
-        <>
-          <span className="text-neutral-400">You're not signed in.</span>
-          <span className="flex gap-3">
-            <Link to="/sign-in" className="text-sky-400 hover:underline">
-              Sign in
-            </Link>
-            <Link to="/sign-up" className="text-sky-400 hover:underline">
-              Sign up
-            </Link>
-          </span>
-        </>
-      )}
-    </div>
+    <AppNav
+      items={NAV_ITEMS}
+      activeKey="home"
+      onNavigate={(item) => {
+        const target = NAV_ITEMS.find((i) => i.key === item.key)
+        if (target) navigate({ to: target.to })
+      }}
+      user={{ email: user.email, name: user.name || undefined }}
+      onSettingsSelect={() => navigate({ to: "/settings" })}
+      onSignOut={() => signOut()}
+      accountActions={
+        user.role === "admin"
+          ? [
+              {
+                key: "admin",
+                label: "Admin console",
+                tone: "warning",
+                onSelect: () => navigate({ to: "/admin" }),
+              },
+            ]
+          : []
+      }
+    >
+      {children}
+    </AppNav>
   )
 }
 
@@ -260,9 +252,10 @@ function NoteList() {
 
 function Home() {
   return (
-    <main className="min-h-screen bg-neutral-950 text-neutral-100">
-      <div className="mx-auto max-w-5xl px-6 py-16">
-        <AuthBar />
+    <NavShell>
+      {/* The starter content below keeps its dark styling until the home page
+          itself is redesigned; only the nav uses the design system so far. */}
+      <div className="rounded-3xl bg-neutral-950 px-6 py-10 text-neutral-100 sm:px-10">
         <header className="mb-10">
           <h1 className="bg-gradient-to-r from-sky-400 to-indigo-400 bg-clip-text text-5xl font-bold tracking-tight text-transparent">
             Just in Thyme
@@ -283,6 +276,6 @@ function Home() {
           <span className="font-mono">example</span> router for your own to start building.
         </footer>
       </div>
-    </main>
+    </NavShell>
   )
 }

@@ -17,8 +17,8 @@ const meta: Meta<typeof ActionMenu> = {
   args: {
     label: "More actions",
     items: [
-      { label: "Share restaurant", onSelect: () => {} },
-      { label: "Save to list", onSelect: () => {} },
+      { label: "Add to shopping list", onSelect: () => {} },
+      { label: "Move to freezer", onSelect: () => {} },
     ],
   },
 }
@@ -29,14 +29,14 @@ type Story = StoryObj<typeof ActionMenu>
 export const Default: Story = {}
 
 // Matches the design file's overflow menu: two actions, a divider, then a
-// destructive "Report a problem" in salmon.
+// destructive "Remove from pantry" in salmon.
 export const WithDividerAndDestructive: Story = {
   args: {
     items: [
-      { label: "Share restaurant", onSelect: () => {} },
-      { label: "Save to list", onSelect: () => {} },
+      { label: "Add to shopping list", onSelect: () => {} },
+      { label: "Move to freezer", onSelect: () => {} },
       { type: "divider" },
-      { label: "Report a problem", onSelect: () => {}, destructive: true },
+      { label: "Remove from pantry", onSelect: () => {}, destructive: true },
     ],
   },
 }
@@ -44,7 +44,7 @@ export const WithDividerAndDestructive: Story = {
 export const WithDisabledItem: Story = {
   args: {
     items: [
-      { label: "Share restaurant", onSelect: () => {} },
+      { label: "Add to shopping list", onSelect: () => {} },
       { label: "Edit (coming soon)", onSelect: () => {}, disabled: true },
       { type: "divider" },
       { label: "Delete", onSelect: () => {}, destructive: true },

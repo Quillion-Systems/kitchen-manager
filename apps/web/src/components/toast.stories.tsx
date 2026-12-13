@@ -15,7 +15,7 @@ const meta: Meta<typeof Toast> = {
     ),
   ],
   args: {
-    message: "Added to your order.",
+    message: "Added to your shopping list.",
   },
 }
 export default meta
@@ -36,7 +36,7 @@ export const WithAction: Story = {
 }
 
 export const JustMessage: Story = {
-  args: { message: "Order sent to the kitchen." },
+  args: { message: "Moved 6 items into the pantry." },
 }
 
 // Toast as a primitive renders when it's in the tree — orchestration (queue,
@@ -56,7 +56,7 @@ export const AutoDismiss: Story = {
         {visible ? (
           <Toast
             icon={<Sparkles className="size-4" strokeWidth={2.5} />}
-            message="Added to your order."
+            message="Added to your shopping list."
             action={{ label: "Undo", onPress: () => setVisible(false) }}
           />
         ) : null}

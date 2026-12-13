@@ -7,7 +7,7 @@ const meta: Meta<typeof RemovableChip> = {
   component: RemovableChip,
   parameters: { layout: "centered" },
   args: {
-    children: "Under 2 km",
+    children: "Expiring soon",
     onRemove: () => {},
   },
 }
@@ -21,7 +21,7 @@ export const Default: Story = {}
 export const ActiveFilters: Story = {
   parameters: { layout: "padded" },
   render: () => {
-    const [filters, setFilters] = useState(["Under 2 km", "Tonight", "Vegetarian"])
+    const [filters, setFilters] = useState(["Expiring soon", "Fridge", "Vegetarian"])
     const remove = (label: string) => () => setFilters((f) => f.filter((x) => x !== label))
     return (
       <div className="flex flex-wrap items-center gap-2">

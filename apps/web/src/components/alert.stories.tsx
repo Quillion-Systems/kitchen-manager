@@ -24,13 +24,13 @@ export default meta
 
 type Story = StoryObj<typeof Alert>
 
-// One story per variant. Copy matches the design file's ALERTS section.
+// One story per variant, with home pantry copy.
 // biome-ignore lint/suspicious/noShadowRestrictedNames: Story names show up in the Storybook sidebar — matching the variant name beats avoiding a module-scope shadow of the global Error.
 export const Error: Story = {
-  args: { variant: "error", message: "That slot just went. Try 7:45 or 8:15." },
+  args: { variant: "error", message: "Couldn’t save that item. Check the quantity and try again." },
 }
 export const Warning: Story = {
-  args: { variant: "warning", message: "Kitchen closes at 10. Last orders at 9:30." },
+  args: { variant: "warning", message: "Greek yogurt expires tomorrow. Use it or freeze it." },
 }
 export const Info: Story = {
   args: {
@@ -39,7 +39,10 @@ export const Info: Story = {
   },
 }
 export const Success: Story = {
-  args: { variant: "success", message: "Table held. We'll keep it for 15 minutes past 7:30." },
+  args: {
+    variant: "success",
+    message: "Pantry synced. Everyone in your household sees the update.",
+  },
 }
 
 // Long message to confirm the auto-flip to top-alignment when the paragraph
@@ -81,9 +84,12 @@ export const AllVariants: Story = {
   ],
   render: () => (
     <>
-      <Alert variant="error" message="That slot just went. Try 7:45 or 8:15." />
-      <Alert variant="warning" message="Kitchen closes at 10. Last orders at 9:30." />
-      <Alert variant="success" message="Table held. We'll keep it for 15 minutes past 7:30." />
+      <Alert variant="error" message="Couldn’t save that item. Check the quantity and try again." />
+      <Alert variant="warning" message="Greek yogurt expires tomorrow. Use it or freeze it." />
+      <Alert
+        variant="success"
+        message="Pantry synced. Everyone in your household sees the update."
+      />
     </>
   ),
 }

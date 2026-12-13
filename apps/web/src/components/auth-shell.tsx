@@ -6,11 +6,15 @@ export function AuthShell({
   title,
   subtitle,
   headerRight,
+  switchPrompt,
   children,
 }: {
   title: ReactNode
   subtitle?: ReactNode
   headerRight?: ReactNode
+  // "New here? / Already have an account?" line shown under the form, for
+  // people who landed on the wrong flow.
+  switchPrompt?: ReactNode
   children?: ReactNode
 }) {
   return (
@@ -29,6 +33,9 @@ export function AuthShell({
           </h1>
           {subtitle ? <p className="mt-3 text-base text-muted-foreground">{subtitle}</p> : null}
           <div className="mt-8">{children}</div>
+          {switchPrompt ? (
+            <p className="mt-6 text-center text-sm text-muted-foreground">{switchPrompt}</p>
+          ) : null}
         </div>
       </div>
 

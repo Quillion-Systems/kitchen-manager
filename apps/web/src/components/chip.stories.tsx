@@ -38,28 +38,28 @@ export const WithIcon: Story = {
 }
 
 // Matches the design file's filter chip row — mix of on/off states with the
-// "✱ Seasonal" and "Open now" variants starting selected.
+// "✱ Seasonal" and "Expiring soon" filters starting selected.
 export const FilterRow: Story = {
   parameters: { layout: "padded" },
   render: () => {
     const [state, setState] = useState<Record<string, boolean>>({
       seasonal: true,
-      openNow: true,
+      expiringSoon: true,
+      lowStock: false,
+      fridge: false,
+      freezer: false,
+      pantry: false,
       vegetarian: false,
-      patio: false,
-      woodFired: false,
-      naturalWine: false,
-      takeout: false,
     })
     const toggle = (k: string) => () => setState((s) => ({ ...s, [k]: !s[k] }))
     const chips: Array<[string, string, boolean]> = [
       ["seasonal", "✱ Seasonal", state.seasonal ?? false],
-      ["openNow", "Open now", state.openNow ?? false],
+      ["expiringSoon", "Expiring soon", state.expiringSoon ?? false],
+      ["lowStock", "Running low", state.lowStock ?? false],
+      ["fridge", "Fridge", state.fridge ?? false],
+      ["freezer", "Freezer", state.freezer ?? false],
+      ["pantry", "Pantry", state.pantry ?? false],
       ["vegetarian", "Vegetarian", state.vegetarian ?? false],
-      ["patio", "Patio", state.patio ?? false],
-      ["woodFired", "Wood-fired", state.woodFired ?? false],
-      ["naturalWine", "Natural wine", state.naturalWine ?? false],
-      ["takeout", "Takeout", state.takeout ?? false],
     ]
     return (
       <div className="flex max-w-2xl flex-wrap gap-[10px]">
