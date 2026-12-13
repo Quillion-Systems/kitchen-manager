@@ -48,7 +48,7 @@ function SignIn() {
     <AuthShell
       title={<PageTitle prefix="Welcome" italic="back" />}
       subtitle="Sign in to access your recipes and weekly meal plans."
-      headerRight={
+      switchPrompt={
         <>
           New to thyme?{" "}
           <Link
