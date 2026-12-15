@@ -10,7 +10,8 @@ import {
   Settings,
   X,
 } from "lucide-react"
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { type ReactNode, useMemo, useRef, useState } from "react"
+import { useMenu } from "#/lib/use-menu"
 import { Avatar } from "./avatar"
 import { IconButton } from "./icon-button"
 
@@ -78,35 +79,13 @@ export function AppNav({
   children,
   className,
 }: AppNavProps) {
-  const [accountOpen, setAccountOpen] = useState(defaultAccountOpen)
-  const [mobileMoreOpen, setMobileMoreOpen] = useState(defaultMobileDrawerOpen)
   const [tabletCollapsed, setTabletCollapsed] = useState(defaultTabletCollapsed)
   const desktopAccountRef = useRef<HTMLDivElement>(null)
   const mobileAccountRef = useRef<HTMLDivElement>(null)
+  const accountRefs = useMemo(() => [desktopAccountRef, mobileAccountRef], [])
 
-  useEffect(() => {
-    if (!accountOpen && !mobileMoreOpen) return
-    function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setAccountOpen(false)
-        setMobileMoreOpen(false)
-      }
-    }
-    function handlePointerDown(event: MouseEvent) {
-      const target = event.target as Node
-      const inDesktop = desktopAccountRef.current?.contains(target)
-      const inMobile = mobileAccountRef.current?.contains(target)
-      if (!inDesktop && !inMobile) {
-        setAccountOpen(false)
-      }
-    }
-    window.addEventListener("keydown", handleKey)
-    window.addEventListener("mousedown", handlePointerDown)
-    return () => {
-      window.removeEventListener("keydown", handleKey)
-      window.removeEventListener("mousedown", handlePointerDown)
-    }
-  }, [accountOpen, mobileMoreOpen])
+  const account = useMenu({ defaultOpen: defaultAccountOpen, containerRefs: accountRefs })
+  const moreSheet = useMenu({ defaultOpen: defaultMobileDrawerOpen })
 
   const sections = groupItemsBySection(items)
 
@@ -141,7 +120,7 @@ export function AppNav({
 
   function handleItemClick(item: AppNavItem) {
     onNavigate?.(item)
-    setMobileMoreOpen(false)
+    moreSheet.close()
   }
 
   function triggerSettings() {
@@ -150,7 +129,7 @@ export function AppNav({
     } else {
       onNavigate?.({ key: "settings", label: "Settings" })
     }
-    setAccountOpen(false)
+    account.close()
   }
 
   return (
@@ -249,7 +228,7 @@ export function AppNav({
         {/* Signed-in account trigger + UPWARD popover menu */}
         {user ? (
           <div ref={desktopAccountRef} className="relative mt-auto border-t border-primary pt-3">
-            {accountOpen ? (
+            {account.open ? (
               <div
                 role="menu"
                 aria-label="Account actions"
@@ -289,7 +268,7 @@ export function AppNav({
                     role="menuitem"
                     onClick={() => {
                       action.onSelect?.()
-                      setAccountOpen(false)
+                      account.close()
                     }}
                     className={`flex h-10 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-medium transition-colors hover:bg-foreground focus-visible:bg-foreground focus-visible:outline-none ${
                       action.tone === "warning"
@@ -307,7 +286,7 @@ export function AppNav({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    setAccountOpen(false)
+                    account.close()
                     onSignOut?.()
                   }}
                   className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold text-rust-400 transition-colors hover:bg-foreground focus-visible:bg-foreground focus-visible:outline-none"
@@ -320,8 +299,8 @@ export function AppNav({
 
             <button
               type="button"
-              onClick={() => setAccountOpen((prev) => !prev)}
-              aria-expanded={accountOpen}
+              onClick={account.toggle}
+              aria-expanded={account.open}
               aria-haspopup="menu"
               className={`flex w-full items-center gap-2.5 rounded-2xl p-2 text-left transition-colors hover:bg-primary focus-visible:ring-3 focus-visible:ring-accent focus-visible:outline-none ${
                 isSidebarCompact ? "justify-center" : ""
@@ -346,7 +325,7 @@ export function AppNav({
                   </div>
                   <ChevronUp
                     className={`size-4 shrink-0 text-forest-400 transition-transform duration-200 ${
-                      accountOpen ? "rotate-180" : ""
+                      account.open ? "rotate-180" : ""
                     }`}
                   />
                 </>
@@ -372,11 +351,11 @@ export function AppNav({
             <button
               type="button"
               onClick={() => {
-                setAccountOpen((prev) => !prev)
-                setMobileMoreOpen(false)
+                account.toggle()
+                moreSheet.close()
               }}
               aria-label="Account menu"
-              aria-expanded={accountOpen}
+              aria-expanded={account.open}
               aria-haspopup="menu"
               className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-1 pr-2.5 pl-1 transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-accent focus-visible:outline-none"
             >
@@ -389,12 +368,12 @@ export function AppNav({
               />
               <ChevronDown
                 className={`size-3.5 text-primary transition-transform ${
-                  accountOpen ? "rotate-180" : ""
+                  account.open ? "rotate-180" : ""
                 }`}
               />
             </button>
 
-            {accountOpen ? (
+            {account.open ? (
               <div
                 role="menu"
                 aria-label="Account menu"
@@ -427,7 +406,7 @@ export function AppNav({
                     role="menuitem"
                     onClick={() => {
                       action.onSelect?.()
-                      setAccountOpen(false)
+                      account.close()
                     }}
                     className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold text-foreground transition-colors hover:bg-background"
                   >
@@ -439,7 +418,7 @@ export function AppNav({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    setAccountOpen(false)
+                    account.close()
                     onSignOut?.()
                   }}
                   className="flex h-10 items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold text-destructive transition-colors hover:bg-rust-300/40"
@@ -460,7 +439,7 @@ export function AppNav({
       <div
         className={`${mobileBarVisibility} sticky bottom-0 z-20 mt-auto flex-col gap-2 px-3 pt-2 pb-3`}
       >
-        {mobileMoreOpen && overflowMobileTabs.length > 0 ? (
+        {moreSheet.open && overflowMobileTabs.length > 0 ? (
           <div
             role="dialog"
             aria-label="More navigation links"
@@ -474,7 +453,7 @@ export function AppNav({
                 variant="ghost"
                 size="sm"
                 aria-label="Close more pages"
-                onClick={() => setMobileMoreOpen(false)}
+                onClick={moreSheet.close}
               >
                 <X />
               </IconButton>
@@ -535,12 +514,12 @@ export function AppNav({
             <button
               type="button"
               onClick={() => {
-                setMobileMoreOpen((prev) => !prev)
-                setAccountOpen(false)
+                moreSheet.toggle()
+                account.close()
               }}
-              aria-expanded={mobileMoreOpen}
+              aria-expanded={moreSheet.open}
               className={`flex h-12 shrink-0 items-center justify-center gap-1 rounded-full px-4 text-sm font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-accent ${
-                activeInOverflow || mobileMoreOpen
+                activeInOverflow || moreSheet.open
                   ? "bg-accent font-bold text-accent-foreground"
                   : "text-soft hover:text-cream-50"
               }`}
