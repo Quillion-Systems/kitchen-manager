@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { useState } from "react"
+import { expect, fn, within } from "storybook/test"
 import { AppNav, type AppNavItem, DEFAULT_MAIN_NAV_ITEMS } from "./app-nav"
 
 const DEMO_USER = {
@@ -173,5 +174,81 @@ export const DynamicItemsAddedAndRenamed: Story = {
         <PagePlaceholder activeLabel={resolveActiveLabel(EXPANDED_NAV_ITEMS, active)} />
       </AppNav>
     )
+  },
+}
+
+// ─── Interaction tests ──────────────────────────────────────────────────────
+// These run as Vitest tests (`pnpm test`) and in Storybook's Interactions panel.
+
+export const DesktopAccountMenuDismissal: Story = {
+  args: { layout: "desktop", onSignOut: fn() },
+  render: ResponsiveInteractive.render,
+  play: async ({ args, canvas, userEvent, step }) => {
+    const trigger = canvas.getByRole("button", { name: /Maya Chen/ })
+
+    await step("Escape closes the menu", async () => {
+      await userEvent.click(trigger)
+      await expect(canvas.getByRole("menu", { name: "Account actions" })).toBeVisible()
+      await userEvent.keyboard("{Escape}")
+      await expect(canvas.queryByRole("menu")).toBeNull()
+      await expect(trigger).toHaveAttribute("aria-expanded", "false")
+    })
+
+    await step("Clicking inside the menu keeps it open", async () => {
+      await userEvent.click(trigger)
+      const menu = canvas.getByRole("menu", { name: "Account actions" })
+      await userEvent.click(within(menu).getByText("Signed in as"))
+      await expect(menu).toBeVisible()
+    })
+
+    await step("Clicking outside closes the menu", async () => {
+      await userEvent.click(canvas.getByText("Products screen content"))
+      await expect(canvas.queryByRole("menu")).toBeNull()
+    })
+
+    await step("Sign out closes the menu and calls onSignOut", async () => {
+      await userEvent.click(trigger)
+      await userEvent.click(canvas.getByRole("menuitem", { name: "Sign out" }))
+      await expect(args.onSignOut).toHaveBeenCalledOnce()
+      await expect(canvas.queryByRole("menu")).toBeNull()
+    })
+  },
+}
+
+export const MobileMenusCloseEachOther: Story = {
+  args: { layout: "mobile", items: EXPANDED_NAV_ITEMS, activeKey: "inventory" },
+  render: ResponsiveInteractive.render,
+  play: async ({ canvas, userEvent, step }) => {
+    const accountTrigger = canvas.getByRole("button", { name: "Account menu" })
+    const moreTrigger = canvas.getByRole("button", { name: "More" })
+
+    await step("Opening More closes the account menu", async () => {
+      await userEvent.click(accountTrigger)
+      await expect(canvas.getByRole("menu", { name: "Account menu" })).toBeVisible()
+      await userEvent.click(moreTrigger)
+      await expect(canvas.getByRole("dialog", { name: "More navigation links" })).toBeVisible()
+      await expect(canvas.queryByRole("menu")).toBeNull()
+    })
+
+    await step("Opening the account menu closes More", async () => {
+      await userEvent.click(accountTrigger)
+      await expect(canvas.getByRole("menu", { name: "Account menu" })).toBeVisible()
+      await expect(canvas.queryByRole("dialog")).toBeNull()
+    })
+
+    await step("Escape closes both", async () => {
+      await userEvent.keyboard("{Escape}")
+      await expect(canvas.queryByRole("menu")).toBeNull()
+      await userEvent.click(moreTrigger)
+      await userEvent.keyboard("{Escape}")
+      await expect(canvas.queryByRole("dialog")).toBeNull()
+    })
+
+    await step("Choosing a page from More closes it", async () => {
+      await userEvent.click(moreTrigger)
+      await userEvent.click(canvas.getByRole("button", { name: /Shopping list/ }))
+      await expect(canvas.queryByRole("dialog")).toBeNull()
+      await expect(canvas.getByRole("heading", { name: "Shopping list" })).toBeVisible()
+    })
   },
 }

@@ -93,6 +93,25 @@ jobs:
         # shared client logic in @kitchen-manager/powersync.
         run: pnpm turbo test --filter=@kitchen-manager/api --filter=@kitchen-manager/powersync
 
+  # Storybook stories as Vitest browser tests: every story must render, and play
+  # functions check component interactions. No backend. Same skip rule.
+  storybook:
+    if: github.event.action != 'closed' && github.ref != 'refs/heads/main'
+    # Same Playwright as e2e, so the same 24.04 pin applies.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright browser
+        run: pnpm --filter @kitchen-manager/web exec playwright install --with-deps chromium
+      - name: Run Storybook tests
+        run: pnpm --filter @kitchen-manager/web test
+
   # End-to-end auth flow (web → API → Postgres) in a real browser. Same skip rule.
   e2e:
     if: github.event.action != 'closed' && github.ref != 'refs/heads/main'
