@@ -8,7 +8,10 @@ import type { StorybookConfig } from "@storybook/react-vite"
 // go together stay together.
 const config: StorybookConfig = {
   stories: ["../src/components/**/*.stories.@(ts|tsx)"],
-  addons: [getAbsolutePath("storybook-addon-pseudo-states")],
+  addons: [
+    getAbsolutePath("storybook-addon-pseudo-states"),
+    getAbsolutePath("@storybook/addon-vitest"),
+  ],
   framework: {
     name: getAbsolutePath("@storybook/react-vite"),
     options: {},
