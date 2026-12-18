@@ -36,6 +36,7 @@
     "@types/nodemailer": "^8.0.1",
     "dotenv": "^17.0.0",
     "drizzle-kit": "^0.31.0",
+    "esbuild": "0.28.1",
     "tsx": "^4.23.5",
     "typescript": "^6.0.2",
     "vitest": "^4.1.10"
