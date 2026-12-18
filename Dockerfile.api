@@ -25,12 +25,22 @@ FROM deps AS build
 COPY . .
 RUN pnpm --filter @kitchen-manager/api build
 
+# ---- migrate-build: bundles src/db/migrate.ts with drizzle-orm + postgres ----
+FROM deps AS migrate-build
+COPY apps/api/src/db/migrate.ts ./apps/api/src/db/
+RUN pnpm --filter @kitchen-manager/api exec esbuild src/db/migrate.ts \
+      --bundle --platform=node --format=esm --target=node24 --outfile=/out/migrate.mjs
+
 # ---- migrate: one-off image that applies drizzle migrations, then exits ----
-# Reuses the build stage (dev deps + drizzle/ + config). deploy/bin/up.sh runs
-# this against each environment's database before the API serves traffic.
-# drizzle.config.ts reads DATABASE_URL straight from the env.
-FROM build AS migrate
-CMD ["pnpm", "--filter", "@kitchen-manager/api", "db:migrate"]
+# Just Node, the bundled migrator and the SQL files. deploy/bin/up.sh runs this
+# against each environment's database (DATABASE_URL from the env) before the API
+# serves traffic.
+FROM node:24-slim AS migrate
+WORKDIR /app
+COPY --from=migrate-build /out/migrate.mjs ./
+COPY apps/api/drizzle ./drizzle
+USER node
+CMD ["node", "migrate.mjs"]
 
 # ---- seed: one-off image that seeds a known-password test user, then exits ----
 # Reuses the build stage (dev deps incl. tsx + the source). deploy/bin/up.sh runs
