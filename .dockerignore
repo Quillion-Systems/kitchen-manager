@@ -7,3 +7,12 @@
 **/*.log
 .git
 .github
+
+# Local secrets. CI checkouts never contain these, so excluding them keeps a
+# local image build the same as CI's and keeps credentials out of the build
+# stages that copy the whole repo (the api-seed image is built on one).
+**/.env
+**/.env.*
+!**/.env.example
+# OpenTofu state, tfvars and the deploy SSH key live here. No image needs it.
+infra/
