@@ -31,6 +31,26 @@ export const Default: Story = {
   },
 }
 
+export const WithImage: Story = {
+  args: { showImage: true, imageUrl: full.imageUrl },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector("img")).toBeVisible()
+  },
+}
+
+// No picture yet: an icon for the product's tags holds the spot.
+export const WithoutPicture: Story = { args: { showImage: true, imageUrl: null } }
+
+export const LongNameWithImage: Story = {
+  args: {
+    name: longName.name,
+    brand: longName.brand,
+    tags: longName.tags,
+    imageUrl: longName.imageUrl,
+    showImage: true,
+  },
+}
+
 // Deleting asks first, and can be backed out of.
 export const ConfirmDelete: Story = {
   play: async ({ args, canvas, userEvent, step }) => {

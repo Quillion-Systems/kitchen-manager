@@ -25,6 +25,7 @@ import { Tabs } from "./tabs"
 
 export type ProductDetailData = ProductViewData & {
   tags?: ReadonlyArray<string>
+  imageUrl?: string | null
   stock: Pick<StockSummaryProps, "total" | "standardTotal" | "useFirst"> & {
     lots: ReadonlyArray<StockLot>
   }
@@ -36,6 +37,8 @@ export type ProductDetailData = ProductViewData & {
 
 export type ProductDetailProps = {
   product: ProductDetailData
+  // Shows the product's picture beside its name, or an icon when it has none.
+  showImage?: boolean
   onUse?: () => void
   onAddStock?: () => void
   onMarkOpened?: (lot: StockLot) => void
@@ -54,6 +57,7 @@ type Section = { value: string; label: string; body: ReactNode }
 
 export function ProductDetail({
   product,
+  showImage = false,
   onUse,
   onAddStock,
   onMarkOpened,
@@ -175,6 +179,8 @@ export function ProductDetail({
         barcode={product.barcode}
         isNonFood={isNonFood}
         tags={product.tags}
+        imageUrl={product.imageUrl}
+        showImage={showImage}
         onEdit={onEdit}
         onEditUnits={onEditUnits}
         onDelete={onDelete}

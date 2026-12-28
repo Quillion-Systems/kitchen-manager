@@ -3,11 +3,26 @@ import type { ProductListItem } from "./product-list"
 
 // Sample products for the product page stories. Not imported by the app.
 
+// Drawn stand-ins for product photos.
+const picture = (body: string) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`)}`
+
+const JAR = picture(
+  '<rect x="30" y="11" width="40" height="12" rx="3" fill="#d9c58c"/><path d="M31 23h38c4 4 7 7 7 13v46c0 5-3 8-8 8H32c-5 0-8-3-8-8V36c0-6 3-9 7-13z" fill="#b23a24"/><rect x="24" y="44" width="52" height="32" fill="#f6e7c4"/><circle cx="50" cy="60" r="9" fill="#b23a24"/>',
+)
+const BOX = picture(
+  '<path d="M26 10h48v80H26z" fill="#2a55a0"/><path d="M26 10h48v6H26z" fill="#1d3f7c"/><rect x="33" y="28" width="34" height="20" rx="2" fill="#f3d27a"/><path d="M36 62h28M36 70h28M36 78h18" stroke="#f3d27a" stroke-width="4"/>',
+)
+const BAG = picture(
+  '<path d="M24 10h52l-2 9c3 19 4 48 2 71H24c-2-23-1-52 2-71z" fill="#5f9a45"/><rect x="31" y="36" width="38" height="28" rx="3" fill="#f4f7e4"/><path d="M50 58c-9-5-9-13 0-18 9 5 9 13 0 18z" fill="#5f9a45"/>',
+)
+
 const bolognese: ProductDetailData = {
   name: "Bolognese sauce",
   brand: "Barilla",
   barcode: "8076809513722",
   tags: ["Sauces", "Pasta night", "Freezes well"],
+  imageUrl: JAR,
   shelfLifeDays: 365,
   openedShelfLifeDays: 5,
   nutrition: {
@@ -203,6 +218,7 @@ export const SAMPLE_LIST: ReadonlyArray<ProductListItem & { detail: ProductDetai
     detail: {
       ...empty,
       name: "Penne",
+      imageUrl: BOX,
       brand: "Barilla",
       tags: ["Pasta night"],
       shelfLifeDays: 730,
@@ -230,6 +246,7 @@ export const SAMPLE_LIST: ReadonlyArray<ProductListItem & { detail: ProductDetai
     detail: {
       ...empty,
       name: "Baby spinach",
+      imageUrl: BAG,
       brand: "Earthbound Farm",
       tags: ["Vegetables"],
       shelfLifeDays: 6,

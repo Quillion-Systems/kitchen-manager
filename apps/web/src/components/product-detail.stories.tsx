@@ -39,6 +39,8 @@ export const Everything: Story = {
   },
 }
 
+export const WithImage: Story = { args: { product: SAMPLE_PRODUCTS.full, showImage: true } }
+
 export const NoStock: Story = { args: { product: SAMPLE_PRODUCTS.noStock } }
 
 export const NoNutrition: Story = {
@@ -63,6 +65,10 @@ export const NameOnly: Story = { args: { product: SAMPLE_PRODUCTS.nameOnly } }
 export const LongNameManyTags: Story = { args: { product: SAMPLE_PRODUCTS.longName } }
 
 const phone = { layout: "compact", className: "max-w-[358px]" } as const
+
+export const PhoneWithImage: Story = {
+  args: { ...phone, product: SAMPLE_PRODUCTS.full, showImage: true },
+}
 
 export const Phone: Story = {
   args: { ...phone, product: SAMPLE_PRODUCTS.full },

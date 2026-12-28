@@ -4,6 +4,7 @@ import { ActionMenu, type ActionMenuItem } from "./action-menu"
 import { Badge } from "./badge"
 import { Button } from "./button"
 import { Dialog } from "./dialog"
+import { ProductImage } from "./product-image"
 
 // The top of a product page: brand, name, tags and barcode, with edit and
 // delete. Long names step down a size and wrap, and extra tags fold behind
@@ -15,6 +16,9 @@ export type ProductHeaderProps = {
   barcode?: string | null
   isNonFood?: boolean
   tags?: ReadonlyArray<string>
+  imageUrl?: string | null
+  // Shows the picture beside the name, or an icon when there isn't one.
+  showImage?: boolean
   onEdit?: () => void
   onEditUnits?: () => void
   onDelete?: () => void
@@ -30,6 +34,8 @@ export function ProductHeader({
   barcode,
   isNonFood = false,
   tags = [],
+  imageUrl,
+  showImage = false,
   onEdit,
   onEditUnits,
   onDelete,
@@ -51,7 +57,16 @@ export function ProductHeader({
 
   return (
     <header className={`flex items-start justify-between gap-3 ${className ?? ""}`}>
-      <div className="flex min-w-0 flex-col gap-2">
+      {showImage ? (
+        <ProductImage
+          size="lg"
+          src={imageUrl}
+          tags={tags}
+          isNonFood={isNonFood}
+          className="xl:mr-2"
+        />
+      ) : null}
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
         {brand ? (
           <p className="text-sm font-semibold break-words text-forest-700">{brand}</p>
         ) : null}

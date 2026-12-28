@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native"
 import { ActionMenu, type ActionMenuItem } from "./ActionMenu"
 import { Badge } from "./Badge"
 import { Dialog } from "./Dialog"
+import { ProductImage } from "./ProductImage"
 
 // RN mirror of apps/web/src/components/product-header.tsx — the top of a product
 // page: brand, name, tags and barcode, with edit and delete. Long names step
@@ -17,6 +18,9 @@ export type ProductHeaderProps = {
   barcode?: string | null
   isNonFood?: boolean
   tags?: ReadonlyArray<string>
+  imageUrl?: string | null
+  // Shows the picture beside the name, or an icon when there isn't one.
+  showImage?: boolean
   onEdit?: () => void
   onEditUnits?: () => void
   onDelete?: () => void
@@ -32,6 +36,8 @@ export function ProductHeader({
   barcode,
   isNonFood = false,
   tags = [],
+  imageUrl,
+  showImage = false,
   onEdit,
   onEditUnits,
   onDelete,
@@ -53,6 +59,9 @@ export function ProductHeader({
 
   return (
     <View style={[styles.header, style]}>
+      {showImage ? (
+        <ProductImage size="lg" src={imageUrl} tags={tags} isNonFood={isNonFood} />
+      ) : null}
       <View style={styles.text}>
         {brand ? <Text style={styles.brand}>{brand}</Text> : null}
         <Text
