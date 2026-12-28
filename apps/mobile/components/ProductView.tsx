@@ -67,8 +67,7 @@ const ROWS: Array<{ key: NutrientKey; label: string; unit: string; indent?: bool
 
 export function ProductView({ product, actions, style }: ProductViewProps) {
   const { nutrition } = product
-  const hasNutrition =
-    !product.isNonFood && !!nutrition && ROWS.some((row) => nutrition[row.key] != null)
+  const showNutrition = !product.isNonFood && hasNutrition(nutrition)
 
   return (
     <View style={[styles.card, style]}>
@@ -96,7 +95,7 @@ export function ProductView({ product, actions, style }: ProductViewProps) {
 
       <ShelfLife days={product.shelfLifeDays} openedDays={product.openedShelfLifeDays} />
 
-      {product.isNonFood ? null : hasNutrition && nutrition ? (
+      {product.isNonFood ? null : showNutrition && nutrition ? (
         <NutritionFacts nutrition={nutrition} />
       ) : (
         <EmptyState>
@@ -107,7 +106,20 @@ export function ProductView({ product, actions, style }: ProductViewProps) {
   )
 }
 
-function ShelfLife({ days, openedDays }: { days?: number | null; openedDays?: number | null }) {
+// The pieces below are exported so the product page can place them on their own.
+
+// Whether any amount is filled in; a product can have a nutrition row that's blank.
+export function hasNutrition(nutrition?: ProductNutrition | null): boolean {
+  return !!nutrition && ROWS.some((row) => nutrition[row.key] != null)
+}
+
+export function ShelfLife({
+  days,
+  openedDays,
+}: {
+  days?: number | null
+  openedDays?: number | null
+}) {
   if (days == null && openedDays == null) return null
   // Web switches 1 → 2 columns at 400px; phones sit around that, so wrap with
   // a min width and let the tiles share the row when they fit.
@@ -123,7 +135,7 @@ function ShelfLife({ days, openedDays }: { days?: number | null; openedDays?: nu
   )
 }
 
-function NutritionFacts({ nutrition }: { nutrition: ProductNutrition }) {
+export function NutritionFacts({ nutrition }: { nutrition: ProductNutrition }) {
   const serving = nutrition.servingSize ?? null
   const canScale = serving != null && serving > 0
   const [mode, setMode] = useState<"base" | "serving">(canScale ? "serving" : "base")
