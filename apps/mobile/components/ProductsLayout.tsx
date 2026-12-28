@@ -1,13 +1,16 @@
 import { semantics } from "@kitchen-manager/design-tokens"
 import type { ReactNode } from "react"
-import { StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native"
+import { ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from "react-native"
 import { Breadcrumbs } from "./Breadcrumbs"
-import { EmptyState } from "./EmptyState"
 
 // RN mirror of apps/web/src/components/products-layout.tsx — the Products page.
-// On phones an open product replaces the list and a "Products" button goes back.
-// From 1024 (a tablet on its side) the list stays on the left and the open
-// product sits on the right.
+// The list has it to itself until a product opens. From 1024 (a tablet on its
+// side) the list then moves to the left and the product sits on the right. On
+// phones the product replaces the list and a "Products" button goes back.
+//
+// It fills its parent; the list and the product each scroll by themselves, so
+// don't put it in a ScrollView. The list stays mounted behind an open product,
+// which keeps its search and scroll position.
 
 // Same width as the web's `lg` breakpoint.
 export const WIDE_LAYOUT_WIDTH = 1024
@@ -19,6 +22,8 @@ export type ProductsLayoutProps = {
   // Name of the open product, for the way back.
   productName?: string
   onBack?: () => void
+  // A Toast, floated above everything else, e.g. after adding a product.
+  toast?: ReactNode
   style?: ViewStyle
 }
 
@@ -27,37 +32,44 @@ export function ProductsLayout({
   children,
   productName = "Product",
   onBack,
+  toast,
   style,
 }: ProductsLayoutProps) {
   const wide = useWindowDimensions().width >= WIDE_LAYOUT_WIDTH
+  const open = !!children
 
-  if (wide) {
-    return (
-      <View style={[styles.wide, style]}>
-        <View style={styles.list}>{list}</View>
-        <View style={styles.detail}>
-          {children ? (
+  return (
+    <View style={[styles.root, style]}>
+      <View style={open ? (wide ? styles.side : styles.hidden) : styles.fill}>{list}</View>
+      {open ? (
+        <ScrollView
+          style={styles.fill}
+          contentContainerStyle={styles.detail}
+          keyboardShouldPersistTaps="handled"
+        >
+          {wide ? (
             <View style={styles.card}>{children}</View>
           ) : (
-            <EmptyState>
-              <Text>Pick a product to see its details.</Text>
-            </EmptyState>
+            <>
+              <Breadcrumbs
+                items={[
+                  { id: "products", label: "Products", onPress: onBack },
+                  { id: "product", label: productName },
+                ]}
+              />
+              {children}
+            </>
           )}
+        </ScrollView>
+      ) : null}
+      {toast ? (
+        <View
+          pointerEvents="box-none"
+          style={[styles.toast, wide || open ? styles.toastLow : null]}
+        >
+          {toast}
         </View>
-      </View>
-    )
-  }
-
-  if (!children) return <View style={style}>{list}</View>
-  return (
-    <View style={[styles.narrow, style]}>
-      <Breadcrumbs
-        items={[
-          { id: "products", label: "Products", onPress: onBack },
-          { id: "product", label: productName },
-        ]}
-      />
-      {children}
+      ) : null}
     </View>
   )
 }
@@ -70,15 +82,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 24,
   },
-  detail: { flex: 1, minWidth: 0 },
-  list: { width: 300 },
-  narrow: { gap: 20 },
-  wide: {
-    alignItems: "flex-start",
+  detail: { gap: 20, paddingBottom: 24 },
+  fill: { flex: 1, minWidth: 0 },
+  hidden: { display: "none" },
+  root: {
     alignSelf: "center",
+    flex: 1,
     flexDirection: "row",
     gap: 24,
     maxWidth: 1152,
     width: "100%",
   },
+  side: { width: 300 },
+  // Clear of the search box under the list.
+  toast: { alignItems: "center", bottom: 132, left: 0, position: "absolute", right: 0 },
+  toastLow: { bottom: 16 },
 })

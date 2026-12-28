@@ -28,7 +28,7 @@ export type StockLot = {
 }
 
 // How close to its date a lot starts to stand out.
-const SOON_DAYS = 7
+export const SOON_DAYS = 7
 
 export function expiryText(daysLeft: number): string {
   if (daysLeft < 0) return "Expired"

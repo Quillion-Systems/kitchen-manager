@@ -269,7 +269,7 @@ export const SAMPLE_LIST: ReadonlyArray<ProductListItem & { detail: ProductDetai
       },
     } satisfies ProductDetailData,
   },
-].map(({ id, detail }: { id: string; detail: ProductDetailData }) => ({
+].map(({ id, detail }: { id: string; detail: ProductDetailData }, index) => ({
   id,
   name: detail.name,
   brand: detail.brand,
@@ -277,5 +277,33 @@ export const SAMPLE_LIST: ReadonlyArray<ProductListItem & { detail: ProductDetai
   isNonFood: detail.isNonFood,
   onHand: detail.stock.total,
   expires: detail.stock.useFirst,
+  imageUrl: detail.imageUrl,
+  addedAt: `2026-12-${10 + index}T12:00:00Z`,
   detail,
 }))
+
+// Rows only, to see how the list holds up with hundreds of products.
+const KINDS = [
+  { name: "Tomatoes", tags: ["Vegetables", "Canned"], unit: "cans", imageUrl: JAR },
+  { name: "Oat milk", tags: ["Dairy"], unit: "cartons", imageUrl: BOX },
+  { name: "Peas", tags: ["Vegetables", "Frozen"], unit: "bags", imageUrl: BAG },
+  { name: "Flour", tags: ["Baking"], unit: "bags", imageUrl: null },
+  { name: "Apples", tags: ["Fruit"], unit: "kg", imageUrl: null },
+]
+export const SAMPLE_LONG_LIST: ReadonlyArray<ProductListItem> = Array.from({ length: 60 }).flatMap(
+  (_, round) =>
+    KINDS.map(({ name, tags, unit, imageUrl }, kind) => {
+      const index = round * KINDS.length + kind
+      const daysLeft = (index * 7) % 90
+      return {
+        id: `long-${index}`,
+        name: `${name} ${round + 1}`,
+        brand: index % 3 ? "Selection" : null,
+        tags,
+        imageUrl,
+        onHand: index % 6 ? `${(index % 4) + 1} ${unit}` : null,
+        expires: index % 6 ? { date: `In ${daysLeft} days`, daysLeft } : null,
+        addedAt: new Date(Date.UTC(2026, 0, 1 + index)).toISOString(),
+      }
+    }),
+)

@@ -1,37 +1,79 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { useState } from "react"
 import { expect, fn } from "storybook/test"
-import { ProductDetail } from "./product-detail"
-import { ProductList } from "./product-list"
-import { SAMPLE_LIST } from "./product-samples"
+import { AppNav } from "./app-nav"
+import { ProductDetail, type ProductDetailData } from "./product-detail"
+import { ProductList, type ProductListItem } from "./product-list"
+import { SAMPLE_LIST, SAMPLE_LONG_LIST, SAMPLE_PRODUCTS } from "./product-samples"
 import { ProductsLayout } from "./products-layout"
+import { Toast } from "./toast"
 
-// Resize the canvas to see the two shapes: list and product side by side from
-// 1024px, one at a time below that.
-const meta: Meta<typeof ProductsLayout> = {
-  title: "Layouts/ProductsLayout",
-  component: ProductsLayout,
-  parameters: { layout: "fullscreen" },
+// The whole page. Resize the canvas: list and product sit side by side from
+// 1024px, one at a time below that, and search moves to the bottom on phones.
+type PageProps = {
+  showImages: boolean
+  products: ReadonlyArray<ProductListItem & { detail?: ProductDetailData }>
+  initial?: string
 }
-export default meta
 
-type Story = StoryObj<typeof ProductsLayout>
+function Page({ showImages, products: initialProducts, initial }: PageProps) {
+  const [products, setProducts] = useState(initialProducts)
+  const [id, setId] = useState<string | null>(initial ?? null)
+  const [added, setAdded] = useState<ProductListItem | null>(null)
+  const open = products.find((product) => product.id === id)
 
-function Page({ initial }: { initial: string | null }) {
-  const [id, setId] = useState(initial)
-  const open = SAMPLE_LIST.find((product) => product.id === id)
+  function add(name: string) {
+    const product = { id: `new-${products.length}`, name, addedAt: new Date().toISOString() }
+    setProducts([...products, product])
+    setAdded(product)
+  }
+
   return (
-    <div className="min-h-screen bg-background p-4 lg:p-8">
+    <AppNav
+      items={[
+        { key: "products", label: "Products" },
+        { key: "inventory", label: "Inventory" },
+        { key: "recipes", label: "Recipes" },
+        { key: "plan", label: "Plan" },
+      ]}
+      activeKey="products"
+      user={{ email: "maya@example.com", name: "Maya" }}
+    >
       <ProductsLayout
         productName={open?.name}
         onBack={() => setId(null)}
-        list={<ProductList products={SAMPLE_LIST} selectedId={id} onSelect={(p) => setId(p.id)} />}
+        toast={
+          added ? (
+            <Toast
+              message={`Added ${added.name}`}
+              action={{
+                label: "Fill in details",
+                onPress: () => {
+                  setId(added.id)
+                  setAdded(null)
+                },
+              }}
+            />
+          ) : null
+        }
+        list={
+          <ProductList
+            products={products}
+            selectedId={id}
+            showImages={showImages}
+            onSelect={(product) => setId(product.id)}
+            onShowAll={() => setId(null)}
+            onAdd={add}
+            onScan={fn()}
+          />
+        }
       >
         {open ? (
           // Keyed so each product starts on its first tab.
           <ProductDetail
             key={open.id}
-            product={open.detail}
+            product={open.detail ?? { ...SAMPLE_PRODUCTS.nameOnly, name: open.name }}
+            showImage={showImages}
             onUse={fn()}
             onAddStock={fn()}
             onMarkOpened={fn()}
@@ -44,25 +86,54 @@ function Page({ initial }: { initial: string | null }) {
           />
         ) : null}
       </ProductsLayout>
-    </div>
+    </AppNav>
   )
 }
 
-export const ProductOpen: Story = {
-  render: () => <Page initial="bolognese" />,
+const meta: Meta<typeof Page> = {
+  title: "Layouts/ProductsLayout",
+  component: Page,
+  parameters: { layout: "fullscreen" },
+  args: { products: SAMPLE_LIST, showImages: false },
 }
+export default meta
 
-export const ListOnly: Story = {
-  render: () => <Page initial={null} />,
-}
+type Story = StoryObj<typeof Page>
 
-// Works at either width: below 1024px the back button returns to the list first.
-export const SwitchProducts: Story = {
-  render: () => <Page initial="bolognese" />,
+export const ListOnly: Story = {}
+
+export const ListOnlyWithImages: Story = { args: { showImages: true } }
+
+export const ProductOpen: Story = { args: { initial: "bolognese" } }
+
+export const ProductOpenWithImages: Story = { args: { initial: "bolognese", showImages: true } }
+
+export const FirstRun: Story = { args: { products: [] } }
+
+export const LongList: Story = { args: { products: SAMPLE_LONG_LIST } }
+
+// Works at either width. The search survives opening a product and coming back.
+export const OpenAndGoBack: Story = {
   play: async ({ canvas, userEvent }) => {
-    const back = canvas.queryByRole("button", { name: "Products" })
-    if (back) await userEvent.click(back)
+    const box = () =>
+      canvas.getAllByRole("searchbox").find((el) => el.checkVisibility()) as HTMLElement
+    await userEvent.type(box(), "pasta")
     await userEvent.click(canvas.getByRole("button", { name: /Penne/ }))
     await expect(canvas.getByRole("heading", { level: 1, name: "Penne" })).toBeVisible()
+    await userEvent.click(
+      canvas.queryByRole("button", { name: "Full list" }) ??
+        canvas.getByRole("button", { name: "Products" }),
+    )
+    await expect(canvas.queryByRole("heading", { level: 1, name: "Penne" })).toBeNull()
+    await expect(box()).toHaveValue("pasta")
+  },
+}
+
+export const AddThenFillIn: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const box = canvas.getAllByRole("searchbox").find((el) => el.checkVisibility()) as HTMLElement
+    await userEvent.type(box, "Capers{Enter}")
+    await userEvent.click(await canvas.findByRole("button", { name: "Fill in details" }))
+    await expect(canvas.getByRole("heading", { level: 1, name: "Capers" })).toBeVisible()
   },
 }
