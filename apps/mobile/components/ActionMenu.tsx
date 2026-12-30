@@ -1,6 +1,7 @@
-import { fontSizes, mobileFonts, primitives, semantics } from "@kitchen-manager/design-tokens"
+import { fontSizes, mobileFonts, semantics } from "@kitchen-manager/design-tokens"
 import { useState } from "react"
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
+import { Pressable, StyleSheet, Text } from "react-native"
+import { ActionSheet } from "./Sheet"
 
 export type ActionMenuAction = {
   type?: "action"
@@ -14,15 +15,18 @@ export type ActionMenuDivider = { type: "divider" }
 
 export type ActionMenuItem = ActionMenuAction | ActionMenuDivider
 
+// A "···" button that opens its actions in a bottom sheet.
 export type ActionMenuProps = {
   // Accessible label for the trigger button (there's no visible text — the
   // trigger is a "···" glyph).
   label: string
   items: ActionMenuItem[]
+  // "ghost" drops the trigger's outline, for a menu on every row of a list.
+  variant?: "outline" | "ghost"
   testID?: string
 }
 
-export function ActionMenu({ label, items, testID }: ActionMenuProps) {
+export function ActionMenu({ label, items, variant = "outline", testID }: ActionMenuProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -33,90 +37,37 @@ export function ActionMenu({ label, items, testID }: ActionMenuProps) {
         accessibilityLabel={label}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.trigger, pressed && styles.triggerPressed]}
+        style={({ pressed }) => [
+          styles.trigger,
+          variant === "ghost" && styles.triggerGhost,
+          pressed && (variant === "ghost" ? styles.triggerGhostPressed : styles.triggerPressed),
+        ]}
       >
         <Text style={styles.triggerDots}>···</Text>
       </Pressable>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-            <ScrollView contentContainerStyle={styles.sheetInner}>
-              {items.map((item, idx) =>
-                item.type === "divider" ? (
-                  <View
-                    // biome-ignore lint/suspicious/noArrayIndexKey: menu items are positional and don't reorder; dividers have no stable id.
-                    key={`d-${idx}`}
-                    style={styles.divider}
-                  />
-                ) : (
-                  <Pressable
-                    // biome-ignore lint/suspicious/noArrayIndexKey: see divider note above.
-                    key={`i-${idx}`}
-                    disabled={item.disabled}
-                    onPress={() => {
-                      item.onSelect()
-                      setOpen(false)
-                    }}
-                    style={({ pressed }) => [
-                      styles.item,
-                      pressed && !item.disabled && styles.itemPressed,
-                      item.disabled && styles.itemDisabled,
-                    ]}
-                  >
-                    <Text
-                      style={[styles.itemLabel, item.destructive && styles.itemLabelDestructive]}
-                    >
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                ),
-              )}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <ActionSheet
+        open={open}
+        title={label.replace(/^Options for /, "")}
+        onClose={() => setOpen(false)}
+        actions={items.flatMap((item) =>
+          item.type === "divider"
+            ? []
+            : [
+                {
+                  label: item.label,
+                  disabled: item.disabled,
+                  tone: item.destructive ? ("destructive" as const) : undefined,
+                  onSelect: item.onSelect,
+                },
+              ],
+        )}
+      />
     </>
   )
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    backgroundColor: "rgba(19,36,26,0.45)",
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  divider: {
-    backgroundColor: primitives.forest[800],
-    height: 1,
-    marginHorizontal: 8,
-    marginVertical: 4,
-  },
-  item: {
-    alignItems: "center",
-    borderRadius: 14,
-    flexDirection: "row",
-    height: 44,
-    paddingHorizontal: 12,
-  },
-  itemDisabled: { opacity: 0.5 },
-  itemLabel: {
-    color: semantics.background,
-    fontFamily: mobileFonts.sansRegular,
-    fontSize: 15,
-  },
-  itemLabelDestructive: { color: primitives.rust[400] },
-  itemPressed: { backgroundColor: primitives.forest[800] },
-  sheet: {
-    backgroundColor: primitives.forest[900],
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    maxHeight: "70%",
-    paddingBottom: 24,
-    paddingHorizontal: 12,
-    paddingTop: 12,
-  },
-  sheetInner: { gap: 2 },
   trigger: {
     alignItems: "center",
     backgroundColor: semantics.inputBackground,
@@ -133,5 +84,7 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.base,
     letterSpacing: 1,
   },
+  triggerGhost: { backgroundColor: "transparent", borderColor: "transparent" },
+  triggerGhostPressed: { backgroundColor: semantics.muted },
   triggerPressed: { borderColor: semantics.primary },
 })

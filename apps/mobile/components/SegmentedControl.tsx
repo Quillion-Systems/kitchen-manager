@@ -1,14 +1,6 @@
 import { fontSizes, mobileFonts, primitives, semantics } from "@kitchen-manager/design-tokens"
-import { useEffect, useRef, useState } from "react"
-import {
-  Animated,
-  type LayoutChangeEvent,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type ViewStyle,
-} from "react-native"
+import { Animated, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native"
+import { useSlider } from "./motion"
 
 export type SegmentedControlOption<T extends string = string> = {
   value: T
@@ -24,8 +16,6 @@ export type SegmentedControlProps<T extends string = string> = {
   testID?: string
 }
 
-type SegmentLayout = { x: number; width: number }
-
 export function SegmentedControl<T extends string = string>({
   value,
   onValueChange,
@@ -36,73 +26,18 @@ export function SegmentedControl<T extends string = string>({
   const isDark = variant === "dark"
   const segmentHeight = isDark ? 40 : 44
 
-  // Layout per option, keyed by value. Populated as segments mount and call
-  // onLayout — until we have the selected one, don't render the indicator.
-  const layoutsRef = useRef<Map<T, SegmentLayout>>(new Map())
-  const [selectedLayout, setSelectedLayout] = useState<SegmentLayout | null>(null)
-
-  // Animated.Value is a persistent instance across renders; we drive translateX
-  // and width from the same measured layout.
-  const translateX = useRef(new Animated.Value(0)).current
-  const indicatorWidth = useRef(new Animated.Value(0)).current
-  const hasAnimated = useRef(false)
-
-  const handleLayout = (optionValue: T) => (event: LayoutChangeEvent) => {
-    const { x, width } = event.nativeEvent.layout
-    layoutsRef.current.set(optionValue, { x, width })
-    if (optionValue === value) {
-      setSelectedLayout({ x, width })
-    }
-  }
-
-  // When value changes, slide the indicator to the new segment's layout. The
-  // first paint snaps (setValue) so the pill doesn't fly in from zero.
-  useEffect(() => {
-    const target = layoutsRef.current.get(value)
-    if (!target) return
-    setSelectedLayout(target)
-    if (!hasAnimated.current) {
-      translateX.setValue(target.x)
-      indicatorWidth.setValue(target.width)
-      hasAnimated.current = true
-      return
-    }
-    Animated.parallel([
-      Animated.timing(translateX, {
-        toValue: target.x,
-        duration: 200,
-        useNativeDriver: false,
-      }),
-      Animated.timing(indicatorWidth, {
-        toValue: target.width,
-        duration: 200,
-        useNativeDriver: false,
-      }),
-    ]).start()
-  }, [value, translateX, indicatorWidth])
-
+  const { measure, slider } = useSlider(value)
   const indicatorColors: ViewStyle = isDark ? styles.indicatorDark : styles.indicatorLight
 
   return (
-    <View testID={testID} style={styles.wrapper}>
-      {selectedLayout ? (
+    <View testID={testID} style={[styles.wrapper, isDark ? styles.trackDark : styles.trackLight]}>
+      {slider ? (
         <Animated.View
           pointerEvents="none"
-          style={[
-            styles.indicator,
-            indicatorColors,
-            {
-              height: segmentHeight,
-              transform: [{ translateX }],
-              width: indicatorWidth,
-            },
-          ]}
+          style={[styles.indicator, indicatorColors, { height: segmentHeight }, slider]}
         />
       ) : null}
-      <View
-        accessibilityRole="radiogroup"
-        style={[styles.track, isDark ? styles.trackDark : styles.trackLight]}
-      >
+      <View accessibilityRole="radiogroup" style={styles.track}>
         {options.map((option) => {
           const isSelected = option.value === value
           return (
@@ -112,7 +47,7 @@ export function SegmentedControl<T extends string = string>({
               accessibilityState={{ selected: isSelected, disabled: !!option.disabled }}
               disabled={option.disabled}
               onPress={() => onValueChange(option.value)}
-              onLayout={handleLayout(option.value)}
+              onLayout={measure(option.value)}
               style={[styles.segment, { height: segmentHeight }]}
             >
               <Text
@@ -176,7 +111,6 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   track: {
-    borderRadius: 999,
     flexDirection: "row",
     gap: 4,
     padding: 4,
@@ -186,5 +120,6 @@ const styles = StyleSheet.create({
   // Positions the indicator relative to the whole wrapper, not inside the
   // track's padding box — same reason the web version wraps in a `relative`
   // div (avoids an off-by-padding on the first segment).
-  wrapper: { position: "relative" },
+  // It also draws the background: on the track it would cover the indicator.
+  wrapper: { borderRadius: 999, position: "relative" },
 })

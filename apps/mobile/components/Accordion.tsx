@@ -1,7 +1,8 @@
 import { fontSizes, mobileFonts, primitives, semantics } from "@kitchen-manager/design-tokens"
 import { ChevronDown } from "lucide-react-native"
 import { type ReactNode, useState } from "react"
-import { Pressable, StyleSheet, Text, View } from "react-native"
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native"
+import { easeLayout, useToggle } from "./motion"
 
 export type AccordionItem = {
   id: string
@@ -16,13 +17,32 @@ export type AccordionItem = {
 export type AccordionProps = {
   items: ReadonlyArray<AccordionItem>
   defaultOpenId?: string | null
+  // Pass both to control which one is open.
+  openId?: string | null
+  onOpenChange?: (id: string | null) => void
+  // False for sections that aren't steps.
+  numbered?: boolean
   testID?: string
 }
 
-export function Accordion({ items, defaultOpenId, testID }: AccordionProps) {
-  const [openId, setOpenId] = useState<string | null>(
+export function Accordion({
+  items,
+  defaultOpenId,
+  openId: controlled,
+  onOpenChange,
+  numbered = true,
+  testID,
+}: AccordionProps) {
+  const [own, setOwn] = useState<string | null>(
     defaultOpenId !== undefined ? defaultOpenId : (items[0]?.id ?? null),
   )
+
+  const openId = controlled === undefined ? own : controlled
+  const setOpenId = (id: string | null) => {
+    easeLayout()
+    setOwn(id)
+    onOpenChange?.(id)
+  }
 
   return (
     <View testID={testID} style={styles.list}>
@@ -37,23 +57,23 @@ export function Accordion({ items, defaultOpenId, testID }: AccordionProps) {
               onPress={() => setOpenId(open ? null : item.id)}
               style={styles.header}
             >
-              <View style={[styles.number, open ? styles.numberOpen : styles.numberClosed]}>
-                <Text
-                  style={[
-                    styles.numberText,
-                    open ? styles.numberTextOpen : styles.numberTextClosed,
-                  ]}
-                >
-                  {num}
-                </Text>
-              </View>
+              {numbered ? (
+                <View style={[styles.number, open ? styles.numberOpen : styles.numberClosed]}>
+                  <Text
+                    style={[
+                      styles.numberText,
+                      open ? styles.numberTextOpen : styles.numberTextClosed,
+                    ]}
+                  >
+                    {num}
+                  </Text>
+                </View>
+              ) : null}
               <Text numberOfLines={1} style={styles.title}>
                 {item.title}
               </Text>
               {item.meta ? <Text style={styles.meta}>{item.meta}</Text> : null}
-              <View style={open ? styles.chevronOpen : null}>
-                <ChevronDown size={16} color={semantics.primary} strokeWidth={2} />
-              </View>
+              <Chevron open={open} />
             </Pressable>
             {open ? (
               <View style={styles.body}>
@@ -71,6 +91,18 @@ export function Accordion({ items, defaultOpenId, testID }: AccordionProps) {
   )
 }
 
+function Chevron({ open }: { open: boolean }) {
+  const rotate = useToggle(open).interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "180deg"],
+  })
+  return (
+    <Animated.View style={{ transform: [{ rotate }] }}>
+      <ChevronDown size={16} color={semantics.primary} strokeWidth={2} />
+    </Animated.View>
+  )
+}
+
 const styles = StyleSheet.create({
   body: { paddingBottom: 16, paddingHorizontal: 16 },
   bodyText: {
@@ -79,7 +111,6 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.sm,
     lineHeight: fontSizes.sm * 1.45,
   },
-  chevronOpen: { transform: [{ rotate: "180deg" }] },
   header: {
     alignItems: "center",
     flexDirection: "row",

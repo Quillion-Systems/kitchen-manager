@@ -1,11 +1,24 @@
 import Logo from "@kitchen-manager/brand/logo_light.svg"
 import { fontSizes, mobileFonts, primitives, semantics } from "@kitchen-manager/design-tokens"
-import { ChevronDown, LogOut, MoreHorizontal, Settings, X } from "lucide-react-native"
+import {
+  CalendarDays,
+  ChefHat,
+  ChevronDown,
+  House,
+  LogOut,
+  type LucideIcon,
+  MoreHorizontal,
+  Refrigerator,
+  Settings,
+  ShoppingCart,
+  X,
+} from "lucide-react-native"
 import { type ReactNode, useState } from "react"
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Avatar } from "./Avatar"
 import { IconButton, iconButtonIconColor } from "./IconButton"
+import { useSlider } from "./motion"
 
 // Mobile counterpart of the web AppNav's `layout="mobile"` branch: top bar
 // (logo + account menu), content slot, bottom pill tab bar with an optional
@@ -19,6 +32,9 @@ export type AppNavItem = {
   section?: string
   count?: number
   icon?: ReactNode
+  // Stands for the item in the tab bar, where the label is only read out.
+  // Without one the tab shows its label.
+  tabIcon?: LucideIcon
 }
 
 export type AppNavAccountAction = {
@@ -51,10 +67,18 @@ export type AppNavProps = {
   children?: ReactNode
 }
 
+// The menu as designed. Pantry holds everything the household buys, so there's
+// no separate Products page.
 export const DEFAULT_MAIN_NAV_ITEMS: ReadonlyArray<AppNavItem> = [
-  { key: "products", label: "Products" },
-  { key: "inventory", label: "Inventory" },
+  { key: "home", label: "Home", tabIcon: House },
+  { key: "inventory", label: "Pantry", tabIcon: Refrigerator },
+  { key: "recipes", label: "Recipes", tabIcon: ChefHat },
+  { key: "meal-plan", label: "Meal plan", tabIcon: CalendarDays },
+  { key: "shopping", label: "Shopping list", tabIcon: ShoppingCart },
 ]
+
+// Stands for the More tab where the others go by their key.
+const MORE = "__more"
 
 const TOP_BAR_HEIGHT = 56
 // Logo artwork is 385×103; keep the aspect ratio at the web's 24px height.
@@ -77,12 +101,16 @@ export function AppNav({
   const [moreOpen, setMoreOpen] = useState(defaultMobileDrawerOpen)
   const insets = useSafeAreaInsets()
 
-  // Bottom tab bar shows up to 4 destinations directly. When > 4 items exist,
-  // show 3 primary tabs + a "More" sheet trigger for the remaining items.
-  const hasOverflowTabs = items.length > 4
-  const primaryTabs = hasOverflowTabs ? items.slice(0, 3) : items
-  const overflowTabs = hasOverflowTabs ? items.slice(3) : []
+  // The bottom tab bar fits 5 destinations as icons, 4 as words. With more, the
+  // last place goes to a "More" sheet for the rest.
+  const maxTabs = items.every((item) => item.tabIcon) ? 5 : 4
+  const hasOverflowTabs = items.length > maxTabs
+  const primaryTabs = hasOverflowTabs ? items.slice(0, maxTabs - 1) : items
+  const overflowTabs = hasOverflowTabs ? items.slice(maxTabs - 1) : []
   const activeInOverflow = overflowTabs.some((tab) => tab.key === activeKey)
+  // The highlight behind the picked tab, which slides to the next one.
+  const { measure, slider } = useSlider(activeInOverflow ? MORE : activeKey)
+  const hasActive = activeInOverflow || primaryTabs.some((tab) => tab.key === activeKey)
   const settingsActive = activeKey === "settings"
 
   function handleItemPress(item: AppNavItem) {
@@ -141,8 +169,12 @@ export function AppNav({
       {/* ─── Bottom pill tab bar ─────────────────────────────────────── */}
       <View style={[styles.tabBarSafe, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <View accessibilityRole="tablist" style={styles.tabBar}>
+          {slider && hasActive ? (
+            <Animated.View pointerEvents="none" style={[styles.tabHighlight, slider]} />
+          ) : null}
           {primaryTabs.map((tab) => {
             const active = tab.key === activeKey
+            const Icon = tab.tabIcon
             return (
               <Pressable
                 key={tab.key}
@@ -150,14 +182,28 @@ export function AppNav({
                 accessibilityLabel={tab.label}
                 accessibilityState={{ selected: active }}
                 onPress={() => handleItemPress(tab)}
-                style={[styles.tab, active ? styles.tabActive : styles.tabInactive]}
+                onLayout={measure(tab.key)}
+                style={[
+                  styles.tab,
+                  active && styles.tabActive,
+                  // Icons share the width evenly.
+                  (Icon || !active) && styles.tabEven,
+                ]}
               >
-                <Text
-                  numberOfLines={1}
-                  style={active ? styles.tabTextActive : styles.tabTextInactive}
-                >
-                  {active ? `✱ ${tab.label}` : tab.label}
-                </Text>
+                {Icon ? (
+                  <Icon
+                    size={24}
+                    color={active ? semantics.accentForeground : semantics.soft}
+                    strokeWidth={active ? 2.5 : 2}
+                  />
+                ) : (
+                  <Text
+                    numberOfLines={1}
+                    style={active ? styles.tabTextActive : styles.tabTextInactive}
+                  >
+                    {active ? `✱ ${tab.label}` : tab.label}
+                  </Text>
+                )}
               </Pressable>
             )
           })}
@@ -170,14 +216,14 @@ export function AppNav({
                 setMoreOpen((prev) => !prev)
                 setAccountOpen(false)
               }}
-              style={[styles.tab, styles.moreTab, activeInOverflow && styles.tabActive]}
+              onLayout={measure(MORE)}
+              style={[styles.tab, styles.tabEven]}
             >
               <MoreHorizontal
-                size={16}
+                size={24}
                 color={activeInOverflow ? semantics.accentForeground : semantics.soft}
                 strokeWidth={2}
               />
-              <Text style={activeInOverflow ? styles.tabTextActive : styles.moreText}>More</Text>
             </Pressable>
           ) : null}
         </View>
@@ -412,12 +458,6 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.sm,
   },
   menuItemTextActive: { color: semantics.primary, fontFamily: mobileFonts.sansBold },
-  moreTab: { flexDirection: "row", gap: 4, paddingHorizontal: 16 },
-  moreText: {
-    color: semantics.soft,
-    fontFamily: mobileFonts.sansSemibold,
-    fontSize: fontSizes.sm,
-  },
   root: { backgroundColor: semantics.background, flex: 1 },
   sheet: {
     alignSelf: "center",
@@ -483,10 +523,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 12,
   },
-  // Active tab hugs its "✱ Label" while inactive tabs share the remaining
+  // As words, the active tab hugs its "✱ Label" while inactive tabs share the remaining
   // width — DashboardShell's approach, so the longer active label doesn't
   // truncate on narrow phones.
-  tabActive: { backgroundColor: semantics.accent, paddingHorizontal: 16 },
+  tabActive: { paddingHorizontal: 16 },
   tabBar: {
     alignItems: "center",
     alignSelf: "center",
@@ -509,7 +549,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 8,
   },
-  tabInactive: { flex: 1, minWidth: 0 },
+  tabHighlight: {
+    backgroundColor: semantics.accent,
+    borderRadius: 999,
+    height: 48,
+    left: 0,
+    position: "absolute",
+    top: 6,
+  },
+  tabEven: { flex: 1, minWidth: 0 },
   tabTextActive: {
     color: semantics.accentForeground,
     fontFamily: mobileFonts.sansBold,

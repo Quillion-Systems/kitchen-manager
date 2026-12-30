@@ -1,7 +1,8 @@
 import { fontSizes, mobileFonts, semantics } from "@kitchen-manager/design-tokens"
 import { Check } from "lucide-react-native"
 import type { ReactNode } from "react"
-import { Pressable, StyleSheet, Text, View } from "react-native"
+import { Animated, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native"
+import { useToggle } from "./motion"
 
 export type CheckboxProps = {
   checked: boolean
@@ -9,6 +10,7 @@ export type CheckboxProps = {
   disabled?: boolean
   children?: ReactNode
   accessibilityLabel?: string
+  style?: ViewStyle
   testID?: string
 }
 
@@ -18,8 +20,10 @@ export function Checkbox({
   disabled,
   children,
   accessibilityLabel,
+  style,
   testID,
 }: CheckboxProps) {
+  const on = useToggle(checked)
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -29,11 +33,18 @@ export function Checkbox({
       }
       disabled={disabled}
       onPress={() => onCheckedChange(!checked)}
-      style={[styles.row, disabled && styles.disabled]}
+      style={[styles.row, disabled && styles.disabled, style]}
       testID={testID}
     >
       <View style={[styles.box, checked ? styles.boxChecked : styles.boxUnchecked]}>
-        {checked ? <Check size={14} color={semantics.accent} strokeWidth={3} /> : null}
+        <Animated.View
+          style={{
+            opacity: on,
+            transform: [{ scale: on.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
+          }}
+        >
+          <Check size={14} color={semantics.accent} strokeWidth={3} />
+        </Animated.View>
       </View>
       {children ? (
         typeof children === "string" ? (

@@ -1,7 +1,7 @@
 import { fontSizes, mobileFonts, primitives, semantics } from "@kitchen-manager/design-tokens"
 import { Search } from "lucide-react-native"
 import { useState } from "react"
-import { StyleSheet, TextInput, View } from "react-native"
+import { StyleSheet, Text, TextInput, View } from "react-native"
 import { Button } from "./Button"
 
 export type SearchBarProps = {
@@ -13,7 +13,22 @@ export type SearchBarProps = {
   placeholder?: string
   tone?: "light" | "dark"
   actionLabel?: string
+  // Shorter, for a line shared with buttons.
+  compact?: boolean
   testID?: string
+}
+
+// Text in a list being searched, with what was typed in bold. Goes inside a Text.
+export function Match({ text, query }: { text: string; query: string }) {
+  const at = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1
+  if (at < 0) return text
+  return (
+    <>
+      {text.slice(0, at)}
+      <Text style={styles.match}>{text.slice(at, at + query.length)}</Text>
+      {text.slice(at + query.length)}
+    </>
+  )
 }
 
 export function SearchBar({
@@ -24,6 +39,7 @@ export function SearchBar({
   placeholder = "Search pantry, recipes, or ingredients",
   tone = "light",
   actionLabel,
+  compact = false,
   testID,
 }: SearchBarProps) {
   // RN has no FormData to read an uncontrolled value back from, so track the
@@ -73,7 +89,10 @@ export function SearchBar({
   }
 
   return (
-    <View testID={testID} style={[styles.light, focused && styles.lightFocused]}>
+    <View
+      testID={testID}
+      style={[styles.light, compact && styles.compact, focused && styles.lightFocused]}
+    >
       <Search size={18} color={semantics.primary} strokeWidth={2} />
       {input}
       {actionLabel ? (
@@ -86,6 +105,7 @@ export function SearchBar({
 }
 
 const styles = StyleSheet.create({
+  compact: { height: 48 },
   dark: {
     alignItems: "center",
     backgroundColor: semantics.foreground,
@@ -122,4 +142,5 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   lightFocused: { borderColor: semantics.primary },
+  match: { color: semantics.foreground, fontFamily: mobileFonts.sansExtrabold },
 })

@@ -27,6 +27,7 @@ export function RemovableChip({
         accessibilityRole="button"
         accessibilityLabel={removeLabel ?? `Remove ${children}`}
         onPress={onRemove}
+        hitSlop={8}
         style={({ pressed }) => [styles.removeBtn, pressed && styles.removeBtnPressed]}
       >
         <X size={14} color={semantics.background} strokeWidth={2.5} />
