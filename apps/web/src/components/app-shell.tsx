@@ -1,15 +1,16 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router"
+import { CalendarDays, ChefHat, House, Package, Refrigerator } from "lucide-react"
 import type { ReactNode } from "react"
 import { AppNav, type AppNavItem } from "#/components/app-nav"
 import { signOut } from "#/lib/auth-client"
 
 // Main destinations in the signed-in app nav. `to` is the route each opens.
 export const APP_NAV_ITEMS: ReadonlyArray<AppNavItem & { to: string }> = [
-  { key: "home", label: "Home", to: "/" },
-  { key: "inventory", label: "Pantry", to: "/inventory" },
-  { key: "products", label: "Products", to: "/products" },
-  { key: "recipes", label: "Recipes", to: "/recipes" },
-  { key: "meal-plan", label: "Meal plan", to: "/meal-plan" },
+  { key: "home", label: "Home", tabIcon: House, to: "/" },
+  { key: "inventory", label: "Pantry", tabIcon: Refrigerator, to: "/inventory" },
+  { key: "products", label: "Products", tabIcon: Package, to: "/products" },
+  { key: "recipes", label: "Recipes", tabIcon: ChefHat, to: "/recipes" },
+  { key: "meal-plan", label: "Meal plan", tabIcon: CalendarDays, to: "/meal-plan" },
 ]
 
 // The nav item a path belongs to: the longest `to` that is the path or a

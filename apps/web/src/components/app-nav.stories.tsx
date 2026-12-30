@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { Store } from "lucide-react"
 import { useState } from "react"
 import { expect, fn, within } from "storybook/test"
 import { AppNav, type AppNavItem, DEFAULT_MAIN_NAV_ITEMS } from "./app-nav"
@@ -9,17 +10,22 @@ const DEMO_USER = {
   subtitle: "Chen Household",
 }
 
-const EXPANDED_NAV_ITEMS: ReadonlyArray<AppNavItem> = [
-  { key: "inventory", label: "Pantry", section: "Kitchen", count: 3 },
-  { key: "products", label: "Products", section: "Kitchen" },
-  { key: "recipes", label: "Recipes", section: "Kitchen", count: 12 },
-  { key: "meal-plan", label: "Meal plan", section: "Kitchen" },
-  { key: "shopping", label: "Shopping list", section: "Kitchen", count: 5 },
+// With a heading and counts.
+const EXPANDED_NAV_ITEMS: ReadonlyArray<AppNavItem> = DEFAULT_MAIN_NAV_ITEMS.map((item) => ({
+  ...item,
+  section: "Kitchen",
+  count: { inventory: 3, recipes: 12, shopping: 5 }[item.key],
+}))
+
+// One more than the phone tab bar has room for.
+const SIX_NAV_ITEMS: ReadonlyArray<AppNavItem> = [
+  ...EXPANDED_NAV_ITEMS,
+  { key: "stores", label: "Stores", section: "Kitchen", tabIcon: Store },
 ]
 
 function resolveActiveLabel(items: ReadonlyArray<AppNavItem>, activeKey: string): string {
   if (activeKey === "settings") return "Settings"
-  return items.find((i) => i.key === activeKey)?.label ?? "Products"
+  return items.find((i) => i.key === activeKey)?.label ?? "Pantry"
 }
 
 function PagePlaceholder({ activeLabel }: { activeLabel: string }) {
@@ -42,7 +48,7 @@ const meta: Meta<typeof AppNav> = {
   },
   args: {
     items: DEFAULT_MAIN_NAV_ITEMS,
-    activeKey: "products",
+    activeKey: "inventory",
     user: DEMO_USER,
   },
 }
@@ -83,7 +89,7 @@ export const DesktopAccountMenuOpen: Story = {
 
 export const TabletCollapsibleRail: Story = {
   render: () => {
-    const [active, setActive] = useState("products")
+    const [active, setActive] = useState("inventory")
     return (
       <div className="mx-auto max-w-[768px] border-x border-border">
         <AppNav
@@ -140,20 +146,36 @@ export const MobileAccountAndSignOutOpen: Story = {
   },
 }
 
+export const MobileFiveIcons: Story = {
+  args: { layout: "mobile", items: EXPANDED_NAV_ITEMS },
+  render: ResponsiveInteractive.render,
+  play: async ({ canvas, userEvent }) => {
+    // All five fit, so there's no "More", and each icon has its label for
+    // screen readers.
+    await expect(canvas.queryByRole("button", { name: "More" })).toBeNull()
+    await userEvent.click(canvas.getByRole("button", { name: "Meal plan" }))
+    await expect(canvas.getByRole("heading", { name: "Meal plan" })).toBeVisible()
+    await expect(canvas.getByRole("button", { name: "Meal plan" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    )
+  },
+}
+
 export const MobileMorePagesOpen: Story = {
   render: () => {
     const [active, setActive] = useState("shopping")
     return (
       <div className="mx-auto max-w-[390px] border-x border-border shadow-sm">
         <AppNav
-          items={EXPANDED_NAV_ITEMS}
+          items={SIX_NAV_ITEMS}
           activeKey={active}
           onNavigate={(item) => setActive(item.key)}
           user={DEMO_USER}
           layout="mobile"
           defaultMobileDrawerOpen
         >
-          <PagePlaceholder activeLabel={resolveActiveLabel(EXPANDED_NAV_ITEMS, active)} />
+          <PagePlaceholder activeLabel={resolveActiveLabel(SIX_NAV_ITEMS, active)} />
         </AppNav>
       </div>
     )
@@ -180,6 +202,26 @@ export const DynamicItemsAddedAndRenamed: Story = {
 // ─── Interaction tests ──────────────────────────────────────────────────────
 // These run as Vitest tests (`pnpm test`) and in Storybook's Interactions panel.
 
+export const SidebarStaysInView: Story = {
+  args: { layout: "desktop" },
+  render: (args) => (
+    <AppNav {...args}>
+      <div className="h-[300vh]">
+        <PagePlaceholder activeLabel="Pantry" />
+      </div>
+    </AppNav>
+  ),
+  play: async ({ canvas }) => {
+    window.scrollTo(0, document.documentElement.scrollHeight)
+    const { top, bottom } = canvas
+      .getByRole("button", { name: /Maya Chen/ })
+      .getBoundingClientRect()
+    await expect(top).toBeGreaterThan(0)
+    await expect(bottom).toBeLessThanOrEqual(window.innerHeight)
+    window.scrollTo(0, 0)
+  },
+}
+
 export const DesktopAccountMenuDismissal: Story = {
   args: { layout: "desktop", onSignOut: fn() },
   render: ResponsiveInteractive.render,
@@ -202,7 +244,7 @@ export const DesktopAccountMenuDismissal: Story = {
     })
 
     await step("Clicking outside closes the menu", async () => {
-      await userEvent.click(canvas.getByText("Products screen content"))
+      await userEvent.click(canvas.getByText("Pantry screen content"))
       await expect(canvas.queryByRole("menu")).toBeNull()
     })
 
@@ -216,7 +258,7 @@ export const DesktopAccountMenuDismissal: Story = {
 }
 
 export const MobileMenusCloseEachOther: Story = {
-  args: { layout: "mobile", items: EXPANDED_NAV_ITEMS, activeKey: "inventory" },
+  args: { layout: "mobile", items: SIX_NAV_ITEMS, activeKey: "inventory" },
   render: ResponsiveInteractive.render,
   play: async ({ canvas, userEvent, step }) => {
     const accountTrigger = canvas.getByRole("button", { name: "Account menu" })

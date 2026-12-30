@@ -64,8 +64,7 @@ const ROWS: Array<{ key: NutrientKey; label: string; unit: string; indent?: bool
 
 export function ProductView({ product, actions, className }: ProductViewProps) {
   const { nutrition } = product
-  const hasNutrition =
-    !product.isNonFood && !!nutrition && ROWS.some((row) => nutrition[row.key] != null)
+  const showNutrition = !product.isNonFood && hasNutrition(nutrition)
 
   return (
     <article
@@ -91,7 +90,7 @@ export function ProductView({ product, actions, className }: ProductViewProps) {
 
       <ShelfLife days={product.shelfLifeDays} openedDays={product.openedShelfLifeDays} />
 
-      {product.isNonFood ? null : hasNutrition && nutrition ? (
+      {product.isNonFood ? null : showNutrition && nutrition ? (
         <NutritionFacts nutrition={nutrition} />
       ) : (
         <EmptyState>No nutrition facts recorded for this product.</EmptyState>
@@ -100,7 +99,20 @@ export function ProductView({ product, actions, className }: ProductViewProps) {
   )
 }
 
-function ShelfLife({ days, openedDays }: { days?: number | null; openedDays?: number | null }) {
+// The pieces below are exported so the product page can place them on their own.
+
+// Whether any amount is filled in; a product can have a nutrition row that's blank.
+export function hasNutrition(nutrition?: ProductNutrition | null): boolean {
+  return !!nutrition && ROWS.some((row) => nutrition[row.key] != null)
+}
+
+export function ShelfLife({
+  days,
+  openedDays,
+}: {
+  days?: number | null
+  openedDays?: number | null
+}) {
   if (days == null && openedDays == null) return null
   return (
     <dl className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
@@ -112,7 +124,7 @@ function ShelfLife({ days, openedDays }: { days?: number | null; openedDays?: nu
   )
 }
 
-function NutritionFacts({ nutrition }: { nutrition: ProductNutrition }) {
+export function NutritionFacts({ nutrition }: { nutrition: ProductNutrition }) {
   const serving = nutrition.servingSize ?? null
   const canScale = serving != null && serving > 0
   const [mode, setMode] = useState<"base" | "serving">(canScale ? "serving" : "base")
