@@ -14,6 +14,8 @@ export type SelectProps<T extends string = string> = {
   options: SelectOption<T>[]
   placeholder?: string
   disabled?: boolean
+  // Which way the list opens. "top" suits a field near the bottom of a sheet.
+  side?: "bottom" | "top"
   className?: string
   id?: string
 }
@@ -24,6 +26,7 @@ export function Select<T extends string = string>({
   options,
   placeholder = "Select…",
   disabled,
+  side = "bottom",
   className,
   id: idProp,
 }: SelectProps<T>) {
@@ -112,7 +115,9 @@ export function Select<T extends string = string>({
           id={listboxId}
           role="listbox"
           aria-labelledby={id}
-          className="absolute left-0 right-0 top-full z-10 mt-2 flex flex-col gap-0.5 rounded-[20px] border border-border bg-input-background p-1.5 shadow-[0_20px_40px_-20px_rgba(19,36,26,0.45)]"
+          className={`absolute left-0 right-0 z-10 ${
+            side === "top" ? "bottom-full mb-2 max-h-56 overflow-y-auto" : "top-full mt-2"
+          } flex flex-col gap-0.5 rounded-[20px] border border-border bg-input-background p-1.5 shadow-[0_20px_40px_-20px_rgba(19,36,26,0.45)]`}
         >
           {options.map((option) => {
             const isSelected = option.value === value
@@ -140,7 +145,7 @@ export function Select<T extends string = string>({
                     moveFocus(option.value, -1)
                   }
                 }}
-                className={`flex h-11 w-full items-center justify-between rounded-[14px] px-3 text-left text-sm outline-none transition-colors hover:bg-cream-100 focus-visible:bg-cream-100 disabled:cursor-not-allowed disabled:text-muted-foreground ${
+                className={`flex h-11 w-full shrink-0 items-center justify-between rounded-[14px] px-3 text-left text-sm outline-none transition-colors hover:bg-cream-100 focus-visible:bg-cream-100 disabled:cursor-not-allowed disabled:text-muted-foreground ${
                   isSelected ? "bg-soft" : ""
                 }`}
               >

@@ -17,10 +17,13 @@ export type ActionMenuProps = {
   // trigger is a "···" glyph).
   label: string
   items: ActionMenuItem[]
+  // Which edge of the trigger the menu lines up with. "end" keeps a menu on a
+  // trigger at the right of the screen from running off it.
+  align?: "start" | "end"
   className?: string
 }
 
-export function ActionMenu({ label, items, className }: ActionMenuProps) {
+export function ActionMenu({ label, items, align = "start", className }: ActionMenuProps) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
@@ -86,7 +89,7 @@ export function ActionMenu({ label, items, className }: ActionMenuProps) {
       {open ? (
         <div
           role="menu"
-          className="absolute left-0 top-full z-10 mt-2 flex w-[200px] flex-col gap-0.5 rounded-[20px] bg-forest-900 p-1.5 shadow-[0_20px_40px_-20px_rgba(19,36,26,0.6)]"
+          className={`absolute ${align === "end" ? "right-0" : "left-0"} top-full z-10 mt-2 flex w-[200px] flex-col gap-0.5 rounded-[20px] bg-forest-900 p-1.5 shadow-[0_20px_40px_-20px_rgba(19,36,26,0.6)]`}
         >
           {items.map((item, idx) => {
             if (item.type === "divider") {

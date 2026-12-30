@@ -19,10 +19,12 @@ export type ActionMenuProps = {
   // trigger is a "···" glyph).
   label: string
   items: ActionMenuItem[]
+  // "ghost" drops the trigger's outline, for a menu on every row of a list.
+  variant?: "outline" | "ghost"
   testID?: string
 }
 
-export function ActionMenu({ label, items, testID }: ActionMenuProps) {
+export function ActionMenu({ label, items, variant = "outline", testID }: ActionMenuProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -33,7 +35,11 @@ export function ActionMenu({ label, items, testID }: ActionMenuProps) {
         accessibilityLabel={label}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.trigger, pressed && styles.triggerPressed]}
+        style={({ pressed }) => [
+          styles.trigger,
+          variant === "ghost" && styles.triggerGhost,
+          pressed && (variant === "ghost" ? styles.triggerGhostPressed : styles.triggerPressed),
+        ]}
       >
         <Text style={styles.triggerDots}>···</Text>
       </Pressable>
@@ -133,5 +139,7 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.base,
     letterSpacing: 1,
   },
+  triggerGhost: { backgroundColor: "transparent", borderColor: "transparent" },
+  triggerGhostPressed: { backgroundColor: semantics.muted },
   triggerPressed: { borderColor: semantics.primary },
 })

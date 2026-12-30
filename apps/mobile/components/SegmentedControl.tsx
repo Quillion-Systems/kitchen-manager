@@ -52,6 +52,10 @@ export function SegmentedControl<T extends string = string>({
     layoutsRef.current.set(optionValue, { x, width })
     if (optionValue === value) {
       setSelectedLayout({ x, width })
+      // The effect below runs before the first layout, so size the pill here.
+      translateX.setValue(x)
+      indicatorWidth.setValue(width)
+      hasAnimated.current = true
     }
   }
 
@@ -84,7 +88,7 @@ export function SegmentedControl<T extends string = string>({
   const indicatorColors: ViewStyle = isDark ? styles.indicatorDark : styles.indicatorLight
 
   return (
-    <View testID={testID} style={styles.wrapper}>
+    <View testID={testID} style={[styles.wrapper, isDark ? styles.trackDark : styles.trackLight]}>
       {selectedLayout ? (
         <Animated.View
           pointerEvents="none"
@@ -99,10 +103,7 @@ export function SegmentedControl<T extends string = string>({
           ]}
         />
       ) : null}
-      <View
-        accessibilityRole="radiogroup"
-        style={[styles.track, isDark ? styles.trackDark : styles.trackLight]}
-      >
+      <View accessibilityRole="radiogroup" style={styles.track}>
         {options.map((option) => {
           const isSelected = option.value === value
           return (
@@ -176,7 +177,6 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   track: {
-    borderRadius: 999,
     flexDirection: "row",
     gap: 4,
     padding: 4,
@@ -186,5 +186,6 @@ const styles = StyleSheet.create({
   // Positions the indicator relative to the whole wrapper, not inside the
   // track's padding box — same reason the web version wraps in a `relative`
   // div (avoids an off-by-padding on the first segment).
-  wrapper: { position: "relative" },
+  // It also draws the background: on the track it would cover the indicator.
+  wrapper: { borderRadius: 999, position: "relative" },
 })

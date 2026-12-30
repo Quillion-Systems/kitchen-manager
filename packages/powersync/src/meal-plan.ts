@@ -72,6 +72,8 @@ export type PlanEntryRow = {
   display_name: string
   unit_label: string | null
   recipe_servings: number | null
+  // The recipe's picture. Products have none yet.
+  image_url: string | null
 }
 
 const planQuery = (owner: string) => `
@@ -80,7 +82,7 @@ const planQuery = (owner: string) => `
     CASE WHEN r.id IS NOT NULL THEN 'recipe' WHEN p.id IS NOT NULL THEN 'product' ELSE 'note' END AS kind,
     coalesce(r.title, p.name, e.name) AS display_name,
     coalesce(u.abbreviation, e.unit_name) AS unit_label,
-    r.servings AS recipe_servings
+    r.servings AS recipe_servings, r.image_url
   FROM meal_plan_entry e
   LEFT JOIN recipe r ON r.id = e.recipe_id
   LEFT JOIN product p ON p.id = e.product_id
@@ -127,6 +129,59 @@ export function dayGroups<E extends Pick<PlanEntryRow, "owner_id" | "slot_id" | 
     group?.entries.push(entry)
   }
   return groups
+}
+
+// The first slot of the day with nothing in it, to suggest when adding.
+export function nextEmptySlot(groups: DayGroup<unknown>[]): MealSlotRow | null {
+  return groups.find((g) => g.slot && g.entries.length === 0)?.slot ?? null
+}
+
+// The one entry that stands for a day in a short list: its dinner, or else the
+// first thing planned.
+export function mainEntry<E>(groups: DayGroup<E>[]): E | null {
+  const filled = groups.filter((g) => g.entries.length > 0)
+  const dinner = filled.find((g) => g.slot?.name.trim().toLowerCase() === "dinner")
+  return (dinner ?? filled[0])?.entries[0] ?? null
+}
+
+// ---------------------------------------------------------------------------
+// Labels
+
+const DATE_LABELS = {
+  weekday: { weekday: "short" }, // Wed
+  day: { weekday: "long" }, // Wednesday
+  number: { day: "numeric" }, // 30
+  monthDay: { month: "short", day: "numeric" }, // Dec 30
+  short: { weekday: "short", month: "short", day: "numeric" }, // Wed, Dec 30
+} satisfies Record<string, Intl.DateTimeFormatOptions>
+
+// A calendar date in the device's own language. Shown in UTC, where
+// "2026-12-30" is midnight on the 30th, never the evening before.
+export function planDateLabel(date: string, style: keyof typeof DATE_LABELS = "short"): string {
+  return toDate(date).toLocaleDateString(undefined, { ...DATE_LABELS[style], timeZone: "UTC" })
+}
+
+// True when an entry was a recipe or product this device can no longer find:
+// it reads as a note, under its saved name.
+export function isGone(entry: Pick<PlanEntryRow, "kind" | "recipe_id" | "product_id">): boolean {
+  return entry.kind === "note" && (entry.recipe_id !== null || entry.product_id !== null)
+}
+
+// "4 servings", "1 cup", or null when there's nothing to say.
+export function planEntryDetail(
+  entry: Pick<
+    PlanEntryRow,
+    "kind" | "recipe_id" | "product_id" | "servings" | "amount" | "unit_label"
+  >,
+): string | null {
+  if (isGone(entry)) return `No longer in your ${entry.recipe_id ? "recipes" : "products"}`
+  if (entry.kind === "recipe" && entry.servings) {
+    return `${entry.servings} ${entry.servings === 1 ? "serving" : "servings"}`
+  }
+  if (entry.kind === "product" && entry.amount !== null) {
+    return [entry.amount, entry.unit_label].filter(Boolean).join(" ")
+  }
+  return null
 }
 
 // ---------------------------------------------------------------------------

@@ -3,8 +3,13 @@ import {
   addDays,
   dayGroups,
   emptyPlanEntryForm,
+  isGone,
   type MealSlotRow,
+  mainEntry,
+  nextEmptySlot,
   planDate,
+  planDateLabel,
+  planEntryDetail,
   planEntryProblem,
   slotFor,
   slotNameProblem,
@@ -105,5 +110,48 @@ describe("validation", () => {
     const product = { ...emptyPlanEntryForm("product"), productId: "p" }
     expect(planEntryProblem({ ...product, amount: "1/2" })).toBeNull()
     expect(planEntryProblem({ ...product, amount: "lots" })).toMatch(/Amount/)
+  })
+})
+
+describe("showing a day", () => {
+  it("suggests the first empty slot", () => {
+    expect(nextEmptySlot(dayGroups([entry("Oats", "b")], slots))?.id).toBe("d")
+    expect(nextEmptySlot(dayGroups([entry("Oats", "b"), entry("Soup", "d")], slots))).toBeNull()
+    expect(nextEmptySlot(dayGroups([], []))).toBeNull()
+  })
+
+  it("leads with dinner, then whatever comes first", () => {
+    const oats = entry("Oats", "b")
+    const soup = entry("Soup", "d")
+    expect(mainEntry(dayGroups([oats, soup], slots))).toBe(soup)
+    expect(mainEntry(dayGroups([oats], slots))).toBe(oats)
+    expect(mainEntry(dayGroups([], slots))).toBeNull()
+  })
+
+  it("labels the calendar date, whatever the time zone", () => {
+    expect(planDateLabel("2026-12-30", "number")).toContain("30")
+  })
+})
+
+describe("planEntryDetail", () => {
+  const none = { recipe_id: null, product_id: null, servings: null, amount: null, unit_label: null }
+
+  it("shows servings and amounts", () => {
+    const recipe = { ...none, kind: "recipe" as const, recipe_id: "r" }
+    expect(planEntryDetail({ ...recipe, servings: 1 })).toBe("1 serving")
+    expect(planEntryDetail({ ...recipe, servings: 4 })).toBe("4 servings")
+    expect(planEntryDetail(recipe)).toBeNull()
+    const product = { ...none, kind: "product" as const, product_id: "p" }
+    expect(planEntryDetail({ ...product, amount: 0.5, unit_label: "cup" })).toBe("0.5 cup")
+    expect(planEntryDetail({ ...product, amount: 2 })).toBe("2")
+    expect(planEntryDetail(product)).toBeNull()
+  })
+
+  it("says when the recipe or product is gone", () => {
+    const gone = { ...none, kind: "note" as const, recipe_id: "r", servings: 4 }
+    expect(isGone(gone)).toBe(true)
+    expect(planEntryDetail(gone)).toBe("No longer in your recipes")
+    expect(isGone({ ...none, kind: "note" })).toBe(false)
+    expect(planEntryDetail({ ...none, kind: "note" })).toBeNull()
   })
 })
