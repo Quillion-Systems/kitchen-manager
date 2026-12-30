@@ -72,6 +72,8 @@ export type PlanEntryRow = {
   display_name: string
   unit_label: string | null
   recipe_servings: number | null
+  // The recipe's picture. Products have none yet.
+  image_url: string | null
 }
 
 const planQuery = (owner: string) => `
@@ -80,7 +82,7 @@ const planQuery = (owner: string) => `
     CASE WHEN r.id IS NOT NULL THEN 'recipe' WHEN p.id IS NOT NULL THEN 'product' ELSE 'note' END AS kind,
     coalesce(r.title, p.name, e.name) AS display_name,
     coalesce(u.abbreviation, e.unit_name) AS unit_label,
-    r.servings AS recipe_servings
+    r.servings AS recipe_servings, r.image_url
   FROM meal_plan_entry e
   LEFT JOIN recipe r ON r.id = e.recipe_id
   LEFT JOIN product p ON p.id = e.product_id
@@ -127,6 +129,59 @@ export function dayGroups<E extends Pick<PlanEntryRow, "owner_id" | "slot_id" | 
     group?.entries.push(entry)
   }
   return groups
+}
+
+// The first slot of the day with nothing in it, to suggest when adding.
+export function nextEmptySlot(groups: DayGroup<unknown>[]): MealSlotRow | null {
+  return groups.find((g) => g.slot && g.entries.length === 0)?.slot ?? null
+}
+
+// The one entry that stands for a day in a short list: its dinner, or else the
+// first thing planned.
+export function mainEntry<E>(groups: DayGroup<E>[]): E | null {
+  const filled = groups.filter((g) => g.entries.length > 0)
+  const dinner = filled.find((g) => g.slot?.name.trim().toLowerCase() === "dinner")
+  return (dinner ?? filled[0])?.entries[0] ?? null
+}
+
+// ---------------------------------------------------------------------------
+// Labels
+
+const DATE_LABELS = {
+  weekday: { weekday: "short" }, // Wed
+  day: { weekday: "long" }, // Wednesday
+  number: { day: "numeric" }, // 30
+  monthDay: { month: "short", day: "numeric" }, // Dec 30
+  short: { weekday: "short", month: "short", day: "numeric" }, // Wed, Dec 30
+} satisfies Record<string, Intl.DateTimeFormatOptions>
+
+// A calendar date in the device's own language. Shown in UTC, where
+// "2026-12-30" is midnight on the 30th, never the evening before.
+export function planDateLabel(date: string, style: keyof typeof DATE_LABELS = "short"): string {
+  return toDate(date).toLocaleDateString(undefined, { ...DATE_LABELS[style], timeZone: "UTC" })
+}
+
+// True when an entry was a recipe or product this device can no longer find:
+// it reads as a note, under its saved name.
+export function isGone(entry: Pick<PlanEntryRow, "kind" | "recipe_id" | "product_id">): boolean {
+  return entry.kind === "note" && (entry.recipe_id !== null || entry.product_id !== null)
+}
+
+// "4 servings", "1 cup", or null when there's nothing to say.
+export function planEntryDetail(
+  entry: Pick<
+    PlanEntryRow,
+    "kind" | "recipe_id" | "product_id" | "servings" | "amount" | "unit_label"
+  >,
+): string | null {
+  if (isGone(entry)) return `No longer in your ${entry.recipe_id ? "recipes" : "products"}`
+  if (entry.kind === "recipe" && entry.servings) {
+    return `${entry.servings} ${entry.servings === 1 ? "serving" : "servings"}`
+  }
+  if (entry.kind === "product" && entry.amount !== null) {
+    return [entry.amount, entry.unit_label].filter(Boolean).join(" ")
+  }
+  return null
 }
 
 // ---------------------------------------------------------------------------
@@ -177,6 +232,11 @@ export async function renameSlot(db: Db, id: string, name: string, slots: MealSl
 // even if positions had gaps or ties.
 export async function moveSlot(db: Db, slots: MealSlotRow[], index: number, delta: -1 | 1) {
   await renumber(db, "meal_slot", moveItem(slots, index, delta))
+}
+
+// Moves a slot in front of another one, or to the end, however far that is.
+export async function placeSlot(db: Db, slots: MealSlotRow[], id: string, before: string | null) {
+  await renumber(db, "meal_slot", putBefore(slots, id, before))
 }
 
 // Its entries fall into "Other" (the server clears their slot).
@@ -372,6 +432,60 @@ export async function movePlanEntry(
   delta: -1 | 1,
 ) {
   await renumber(db, "meal_plan_entry", moveItem(entries, index, delta))
+}
+
+// Where an entry can be dropped: a meal of a day, in front of another entry or at
+// the end. `slot` null is "Other".
+export type PlanSpot = { date: string; slot: MealSlotRow | null; before: string | null }
+
+// The list with one item moved in front of another, or to the end.
+export function putBefore<T extends { id: string }>(items: T[], id: string, before: string | null) {
+  const item = items.find((i) => i.id === id)
+  if (!item || id === before) return items
+  const rest = items.filter((i) => i !== item)
+  const at = before === null ? -1 : rest.findIndex((i) => i.id === before)
+  rest.splice(at < 0 ? rest.length : at, 0, item)
+  return rest
+}
+
+// The entries as they'd be with one of them moved, to show before it's saved.
+export function withEntryAt<E extends EntryPlace>(entries: E[], id: string, spot: PlanSpot): E[] {
+  return putBefore(entries, id, spot.before).map((entry) =>
+    entry.id === id
+      ? {
+          ...entry,
+          date: spot.date,
+          slot_id: spot.slot?.id ?? null,
+          slot_name: spot.slot?.name ?? null,
+        }
+      : entry,
+  )
+}
+type EntryPlace = Pick<PlanEntryRow, "id" | "date" | "slot_id" | "slot_name">
+
+// Moves an entry to any meal of any day. Reads what's already there, so the day
+// doesn't have to be one the screen has loaded.
+export async function placePlanEntry(
+  db: Db,
+  entry: Pick<PlanEntryRow, "id" | "owner_id">,
+  spot: PlanSpot,
+  slots: MealSlotRow[],
+) {
+  type Row = Pick<PlanEntryRow, "id" | "owner_id" | "slot_id" | "slot_name" | "position">
+  const day = await db.getAll<Row>(
+    `SELECT id, owner_id, slot_id, slot_name, position FROM meal_plan_entry
+     WHERE date = ? AND owner_id IS ${entry.owner_id === null ? "NULL" : "NOT NULL"} AND id <> ?
+     ORDER BY position, created_at`,
+    [spot.date, entry.id],
+  )
+  const meal = day.filter((e) => slotFor(e, slots) === (spot.slot?.id ?? null))
+  await db.execute(
+    "UPDATE meal_plan_entry SET date = ?, slot_id = ?, slot_name = ?, updated_at = ? WHERE id = ?",
+    [spot.date, spot.slot?.id ?? null, spot.slot?.name ?? null, new Date().toISOString(), entry.id],
+  )
+  // -1 is never a real position, so the moved entry always gets a new one.
+  const moved = { id: entry.id, position: -1 }
+  await renumber(db, "meal_plan_entry", putBefore([...meal, moved], entry.id, spot.before))
 }
 
 // Writes positions 0, 1, 2… in list order, touching only rows that changed.
