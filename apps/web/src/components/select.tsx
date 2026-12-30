@@ -1,5 +1,6 @@
 import { Check, ChevronDown } from "lucide-react"
 import { useEffect, useId, useRef, useState } from "react"
+import { ChoicePanel, useInModal } from "./pane"
 
 export type SelectOption<T extends string = string> = {
   value: T
@@ -16,6 +17,8 @@ export type SelectProps<T extends string = string> = {
   disabled?: boolean
   className?: string
   id?: string
+  // Heads the list when it opens as a step in a modal.
+  title?: string
 }
 
 export function Select<T extends string = string>({
@@ -26,11 +29,13 @@ export function Select<T extends string = string>({
   disabled,
   className,
   id: idProp,
+  title = "Pick one",
 }: SelectProps<T>) {
   const autoId = useId()
   const id = idProp ?? autoId
   const listboxId = `${id}-list`
   const [open, setOpen] = useState(false)
+  const inModal = useInModal()
   const containerRef = useRef<HTMLDivElement | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const optionRefs = useRef(new Map<T, HTMLButtonElement | null>())
@@ -40,7 +45,7 @@ export function Select<T extends string = string>({
   // Click outside closes. Also closes on Escape; on close, return focus to the
   // trigger so keyboard users aren't stranded.
   useEffect(() => {
-    if (!open) return
+    if (!open || inModal) return
     const onPointerDown = (event: MouseEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) {
         setOpen(false)
@@ -58,7 +63,7 @@ export function Select<T extends string = string>({
       document.removeEventListener("mousedown", onPointerDown)
       document.removeEventListener("keydown", onKey)
     }
-  }, [open])
+  }, [open, inModal])
 
   // When opening, focus the selected option (or the first enabled one) so arrow
   // keys drive native button focus without us needing to track an index.
@@ -77,6 +82,50 @@ export function Select<T extends string = string>({
     const next = enabledValues[(idx + delta + enabledValues.length) % enabledValues.length]
     if (next !== undefined) optionRefs.current.get(next)?.focus()
   }
+
+  const rows = options.map((option) => {
+    const isSelected = option.value === value
+    return (
+      <button
+        key={option.value}
+        ref={(el) => {
+          optionRefs.current.set(option.value, el)
+        }}
+        type="button"
+        role="option"
+        aria-selected={isSelected}
+        disabled={option.disabled}
+        onClick={() => {
+          onValueChange(option.value)
+          setOpen(false)
+          if (!inModal) triggerRef.current?.focus()
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault()
+            moveFocus(option.value, 1)
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault()
+            moveFocus(option.value, -1)
+          }
+        }}
+        className={`flex w-full shrink-0 items-center justify-between text-left ${inModal ? "h-13 rounded-2xl px-3 text-base" : "h-11 rounded-[14px] px-3 text-sm"} outline-none transition-colors disabled:cursor-not-allowed disabled:text-muted-foreground ${
+          isSelected
+            ? "bg-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+            : inModal
+              ? "hover:bg-muted focus-visible:bg-muted"
+              : "hover:bg-cream-100 focus-visible:bg-cream-100"
+        }`}
+      >
+        <span>{option.label}</span>
+        {isSelected ? (
+          <Check className="size-4 text-primary" strokeWidth={2.5} />
+        ) : option.note ? (
+          <span className="text-xs text-muted-foreground">{option.note}</span>
+        ) : null}
+      </button>
+    )
+  })
 
   return (
     <div ref={containerRef} className={`relative ${className ?? ""}`}>
@@ -107,52 +156,26 @@ export function Select<T extends string = string>({
         <ChevronDown className="size-4 shrink-0" strokeWidth={2} />
       </button>
 
-      {open ? (
+      {inModal ? (
+        <ChoicePanel open={open} title={title} onClose={() => setOpen(false)} trigger={triggerRef}>
+          <div
+            id={listboxId}
+            role="listbox"
+            aria-label={title}
+            data-scroll
+            className="-mx-3 flex max-h-[60dvh] min-h-0 touch-pan-y flex-col gap-1 overflow-y-auto overscroll-contain"
+          >
+            {rows}
+          </div>
+        </ChoicePanel>
+      ) : open ? (
         <div
           id={listboxId}
           role="listbox"
           aria-labelledby={id}
           className="absolute left-0 right-0 top-full z-10 mt-2 flex flex-col gap-0.5 rounded-[20px] border border-border bg-input-background p-1.5 shadow-[0_20px_40px_-20px_rgba(19,36,26,0.45)]"
         >
-          {options.map((option) => {
-            const isSelected = option.value === value
-            return (
-              <button
-                key={option.value}
-                ref={(el) => {
-                  optionRefs.current.set(option.value, el)
-                }}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                disabled={option.disabled}
-                onClick={() => {
-                  onValueChange(option.value)
-                  setOpen(false)
-                  triggerRef.current?.focus()
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowDown") {
-                    e.preventDefault()
-                    moveFocus(option.value, 1)
-                  } else if (e.key === "ArrowUp") {
-                    e.preventDefault()
-                    moveFocus(option.value, -1)
-                  }
-                }}
-                className={`flex h-11 w-full items-center justify-between rounded-[14px] px-3 text-left text-sm outline-none transition-colors hover:bg-cream-100 focus-visible:bg-cream-100 disabled:cursor-not-allowed disabled:text-muted-foreground ${
-                  isSelected ? "bg-soft" : ""
-                }`}
-              >
-                <span>{option.label}</span>
-                {isSelected ? (
-                  <Check className="size-4 text-primary" strokeWidth={2.5} />
-                ) : option.note ? (
-                  <span className="text-xs text-muted-foreground">{option.note}</span>
-                ) : null}
-              </button>
-            )
-          })}
+          {rows}
         </div>
       ) : null}
     </div>
