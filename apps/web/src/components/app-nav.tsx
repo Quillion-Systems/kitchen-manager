@@ -4,9 +4,12 @@ import {
   ChevronDown,
   ChevronUp,
   LogOut,
+  type LucideIcon,
   MoreHorizontal,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
+  Refrigerator,
   Settings,
   X,
 } from "lucide-react"
@@ -22,6 +25,9 @@ export type AppNavItem = {
   section?: string
   count?: number
   icon?: ReactNode
+  // Stands for the item in the phone tab bar, where the label is only read out.
+  // Without one the tab shows its label.
+  tabIcon?: LucideIcon
 }
 
 export type AppNavAccountAction = {
@@ -60,8 +66,8 @@ export type AppNavProps = {
 }
 
 export const DEFAULT_MAIN_NAV_ITEMS: ReadonlyArray<AppNavItem> = [
-  { key: "products", label: "Products" },
-  { key: "inventory", label: "Inventory" },
+  { key: "products", label: "Products", tabIcon: Package },
+  { key: "inventory", label: "Inventory", tabIcon: Refrigerator },
 ]
 
 export function AppNav({
@@ -89,11 +95,12 @@ export function AppNav({
 
   const sections = groupItemsBySection(items)
 
-  // Bottom tab bar shows up to 4 destinations directly. When > 4 items exist,
-  // show 3 primary tabs + a "More" sheet trigger for the remaining items.
-  const hasOverflowTabs = items.length > 4
-  const primaryMobileTabs = hasOverflowTabs ? items.slice(0, 3) : items
-  const overflowMobileTabs = hasOverflowTabs ? items.slice(3) : []
+  // The bottom tab bar fits 5 destinations as icons, 4 as words. With more, the
+  // last place goes to a "More" sheet for the rest.
+  const maxTabs = items.every((item) => item.tabIcon) ? 5 : 4
+  const hasOverflowTabs = items.length > maxTabs
+  const primaryMobileTabs = hasOverflowTabs ? items.slice(0, maxTabs - 1) : items
+  const overflowMobileTabs = hasOverflowTabs ? items.slice(maxTabs - 1) : []
   const activeInOverflow = overflowMobileTabs.some((tab) => tab.key === activeKey)
 
   const showMobileOnly = layout === "mobile"
@@ -137,11 +144,13 @@ export function AppNav({
       className={`relative flex min-h-screen w-full bg-background ${outerDirection} ${className ?? ""}`}
     >
       {/* ─── Desktop & Tablet Sidebar ──────────────────────────────────── */}
+      {/* As tall as the window and stays put while the page scrolls, so the
+          account menu is always in reach. */}
       <aside
         aria-label="Main navigation"
         className={`${sidebarVisibility} ${
           isSidebarCompact ? "w-20" : "w-60 lg:w-64"
-        } shrink-0 flex-col bg-foreground px-3 pt-6 pb-4 text-cream-50 transition-[width] duration-200`}
+        } sticky top-0 z-20 h-dvh shrink-0 flex-col self-start bg-foreground px-3 pt-6 pb-4 text-cream-50 transition-[width] duration-200`}
       >
         <div
           className={`flex items-center pb-6 ${
@@ -176,7 +185,7 @@ export function AppNav({
           ) : null}
         </div>
 
-        <nav className="flex flex-1 flex-col gap-4">
+        <nav className="-m-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-1">
           {sections.map(([sectionName, sectionItems]) => (
             <div key={sectionName || "__root"} className="flex flex-col gap-1">
               {sectionName && !isSidebarCompact ? (
@@ -494,10 +503,12 @@ export function AppNav({
         >
           {primaryMobileTabs.map((tab) => {
             const active = tab.key === activeKey
+            const Icon = tab.tabIcon
             return (
               <button
                 key={tab.key}
                 type="button"
+                aria-label={Icon ? tab.label : undefined}
                 onClick={() => handleItemClick(tab)}
                 aria-current={active ? "page" : undefined}
                 className={`flex h-12 min-w-0 flex-1 items-center justify-center rounded-full px-3 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-accent ${
@@ -506,7 +517,11 @@ export function AppNav({
                     : "font-medium text-soft hover:text-cream-50"
                 }`}
               >
-                <span className="truncate">{active ? `✱ ${tab.label}` : tab.label}</span>
+                {Icon ? (
+                  <Icon aria-hidden="true" className="size-6" strokeWidth={active ? 2.5 : 2} />
+                ) : (
+                  <span className="truncate">{active ? `✱ ${tab.label}` : tab.label}</span>
+                )}
               </button>
             )
           })}
@@ -517,15 +532,15 @@ export function AppNav({
                 moreSheet.toggle()
                 account.close()
               }}
+              aria-label="More"
               aria-expanded={moreSheet.open}
-              className={`flex h-12 shrink-0 items-center justify-center gap-1 rounded-full px-4 text-sm font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-accent ${
+              className={`flex h-12 flex-1 items-center justify-center rounded-full px-3 text-sm font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-accent ${
                 activeInOverflow || moreSheet.open
                   ? "bg-accent font-bold text-accent-foreground"
                   : "text-soft hover:text-cream-50"
               }`}
             >
-              <MoreHorizontal className="size-4" />
-              <span>More</span>
+              <MoreHorizontal aria-hidden="true" className="size-6" />
             </button>
           ) : null}
         </nav>

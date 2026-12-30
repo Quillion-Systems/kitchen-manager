@@ -1,21 +1,23 @@
 import { Barcode, ChevronLeft, ChevronRight, Plus } from "lucide-react"
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Badge } from "./badge"
 import { Button } from "./button"
 import { Chip } from "./chip"
 import { IconButton } from "./icon-button"
-import { ActiveProductTags, ProductFilters, type ProductSort } from "./product-filters"
+import { ProductFilters, type ProductSort } from "./product-filters"
 import { ProductImage } from "./product-image"
 import { Expiry, SOON_DAYS } from "./product-stock"
 import { ProductsFirstRun } from "./products-first-run"
+import { RemovableChip } from "./removable-chip"
 import { SearchBar } from "./search-bar"
+import { type TableColumn, TableHeader } from "./table-header"
 
 // The household's products. One box finds, filters by tag and adds.
 //
 // With nothing selected the list has the page to itself: on desktop each row
 // lays its facts out in columns. With a product selected it's the narrow list
-// beside it (see ProductsLayout). On phones the box sits above the tab bar, so
-// render it inside AppNav.
+// beside it (see ProductsLayout). On phones the box sticks under AppNav's top
+// bar, so render it inside AppNav.
 //
 // The search, tags and sort live here, so keep the list mounted while products
 // open and close.
@@ -44,7 +46,8 @@ export type ProductListProps = {
   // Adds a product by name. Left out, the box only searches.
   onAdd?: (name: string) => void
   onScan?: () => void
-  // A picture on each row, or an icon for products without one.
+  // A picture on each row, or an icon for products without one. On by default;
+  // meant to follow a choice in the app's settings.
   showImages?: boolean
   className?: string
 }
@@ -54,6 +57,13 @@ export type ProductListProps = {
 const COLUMNS =
   "lg:grid lg:grid-cols-[minmax(0,2.3fr)_minmax(0,1.6fr)_120px_120px_16px] lg:gap-5 lg:px-5"
 
+const TITLES: ReadonlyArray<TableColumn<ProductSort>> = [
+  { label: "Product", sortKey: "name" },
+  { label: "Tags", sortKey: "tags" },
+  { label: "On hand", align: "right" },
+  { label: "Expires", sortKey: "expiry", align: "right" },
+]
+
 export function ProductList({
   products,
   selectedId,
@@ -61,12 +71,14 @@ export function ProductList({
   onShowAll,
   onAdd,
   onScan,
-  showImages = false,
+  showImages = true,
   className,
 }: ProductListProps) {
   const [query, setQuery] = useState("")
   const [pickedTags, setPickedTags] = useState<ReadonlyArray<string>>([])
   const [sort, setSort] = useState<ProductSort>("name")
+  // Only the column titles reverse an order.
+  const [direction, setDirection] = useState<1 | -1>(1)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const allTags = countTags(products)
@@ -76,6 +88,7 @@ export function ProductList({
   const shown = sortProducts(
     products.filter((product) => matches(product, name, tags)),
     sort,
+    direction,
   )
   const shownTags = countTags(shown)
   const full = !selectedId
@@ -98,6 +111,17 @@ export function ProductList({
     const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top
     if (top < 0 || top + row.offsetHeight > scroller.clientHeight) scroller.scrollTop += top
   }, [selectedId])
+
+  function changeSort(next: ProductSort) {
+    setSort(next)
+    setDirection(1)
+  }
+
+  // A second click on the same title reverses it.
+  function sortByTitle(next: ProductSort) {
+    if (next === sort) setDirection(direction === 1 ? -1 : 1)
+    else changeSort(next)
+  }
 
   function toggleTag(tag: string) {
     setPickedTags(tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag])
@@ -169,7 +193,7 @@ export function ProductList({
     ) : null
   const filters = {
     sort,
-    onSortChange: setSort,
+    onSortChange: changeSort,
     tags: [...allTags.keys()].map((tag) => ({ name: tag, count: shownTags.get(tag) ?? 0 })),
     selectedTags: tags,
     onToggleTag: toggleTag,
@@ -181,11 +205,7 @@ export function ProductList({
   return (
     <section
       aria-label="Products"
-      // On phones, at least as tall as the space between AppNav's bars, which
-      // keeps the box at the bottom when the list is short.
-      className={`flex min-h-[calc(100dvh-168px)] min-w-0 flex-col gap-3 max-md:-mb-4 md:min-h-0 ${
-        full ? "" : "lg:h-full"
-      } ${className ?? ""}`}
+      className={`flex min-w-0 flex-col gap-3 ${full ? "" : "lg:h-full"} ${className ?? ""}`}
     >
       {!full && onShowAll ? (
         <button
@@ -208,6 +228,17 @@ export function ProductList({
       )}
 
       {some ? (
+        // Phones only: stays under AppNav's top bar while the list scrolls.
+        <div className="sticky top-14 z-10 -mx-4 flex flex-col gap-2 border-b border-border bg-background px-4 pt-1 pb-3 md:hidden">
+          <div className="flex items-center gap-2">
+            {box}
+            <ProductFilters {...filters} iconOnly />
+          </div>
+          {offers}
+        </div>
+      ) : null}
+
+      {some ? (
         <div
           className={`flex gap-2 ${full ? "flex-wrap items-center" : "flex-col"} ${
             tags.length ? "" : "max-md:hidden"
@@ -217,7 +248,15 @@ export function ProductList({
           <ProductFilters {...filters} className="hidden md:block" />
           {tags.length ? (
             <div className="flex flex-wrap gap-2">
-              <ActiveProductTags tags={tags} onRemove={toggleTag} />
+              {tags.map((tag) => (
+                <RemovableChip
+                  key={tag}
+                  removeLabel={`Remove ${tag} filter`}
+                  onRemove={() => toggleTag(tag)}
+                >
+                  {tag}
+                </RemovableChip>
+              ))}
             </div>
           ) : null}
           <div className="hidden md:block empty:hidden">{offers}</div>
@@ -242,11 +281,20 @@ export function ProductList({
             }}
           />
         ) : (
-          <div className="overflow-clip rounded-3xl border border-border bg-surface">
-            {full ? <ColumnTitles /> : null}
+          <div className="overflow-clip rounded-3xl border border-border bg-input-background">
+            {full ? (
+              // Stays at the top of the window while a long list scrolls.
+              <TableHeader
+                columns={TITLES}
+                sortKey={sort}
+                sortDir={direction}
+                onSort={sortByTitle}
+                className={`sticky top-0 z-1 hidden ${COLUMNS}`}
+              />
+            ) : null}
             <ul>
               {shown.map((product) => (
-                <li key={product.id} className="border-t border-border first:border-t-0">
+                <li key={product.id} className="border-t border-muted first:border-t-0">
                   <ProductRow
                     product={product}
                     selected={product.id === selectedId}
@@ -260,41 +308,7 @@ export function ProductList({
           </div>
         )}
       </div>
-
-      {some ? (
-        <Dock>
-          {offers}
-          <div className="flex items-center gap-2">
-            {box}
-            <ProductFilters {...filters} iconOnly />
-          </div>
-        </Dock>
-      ) : null}
     </section>
-  )
-}
-
-// Phones only: stays just above AppNav's tab bar while the list scrolls. The
-// strip below it hides rows passing behind the tab bar.
-function Dock({ children }: { children: ReactNode }) {
-  return (
-    <div className="sticky bottom-20 z-10 -mx-4 mt-auto flex flex-col gap-2 border-t border-border bg-background px-3 pt-3 pb-1 after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-background md:hidden">
-      {children}
-    </div>
-  )
-}
-
-// Stays at the top of the window while a long list scrolls.
-function ColumnTitles() {
-  return (
-    <div
-      className={`sticky top-0 z-1 hidden h-11 items-center border-b border-border bg-muted text-sm font-semibold text-muted-foreground ${COLUMNS}`}
-    >
-      <span>Product</span>
-      <span>Tags</span>
-      <span className="text-right">On hand</span>
-      <span className="text-right">Expires</span>
-    </div>
   )
 }
 
@@ -359,7 +373,7 @@ function ProductRow({
         showImage ? "min-h-18" : "min-h-16"
       } ${
         full ? `${COLUMNS} ${showImage ? "" : "lg:min-h-14"}` : ""
-      } ${selected ? "bg-soft" : "hover:bg-muted"}`}
+      } ${selected ? "bg-soft" : "hover:bg-surface"}`}
     >
       <span className="flex min-w-0 flex-1 items-center gap-3">
         {showImage ? (
@@ -441,14 +455,24 @@ function matches(product: ProductListItem, query: string, tags: ReadonlyArray<st
   )
 }
 
-function sortProducts(products: ReadonlyArray<ProductListItem>, sort: ProductSort) {
+function sortProducts(
+  products: ReadonlyArray<ProductListItem>,
+  sort: ProductSort,
+  direction: 1 | -1,
+) {
   return [...products].sort((a, b) => {
     const byName = a.name.localeCompare(b.name, undefined, { numeric: true })
+    if (sort === "tags") {
+      const [x, y] = [a.tags?.[0], b.tags?.[0]]
+      if (!x || !y) return Number(!x) - Number(!y) || byName
+      return x.localeCompare(y) * direction || byName
+    }
     if (sort === "expiry") {
-      const days = (p: ProductListItem) => p.expires?.daysLeft ?? Number.MAX_SAFE_INTEGER
-      return days(a) - days(b) || byName
+      // Without a date they go last, in either direction.
+      if (!a.expires || !b.expires) return Number(!a.expires) - Number(!b.expires) || byName
+      return (a.expires.daysLeft - b.expires.daysLeft) * direction || byName
     }
     if (sort === "newest") return (b.addedAt ?? "").localeCompare(a.addedAt ?? "") || byName
-    return byName
+    return byName * direction
   })
 }

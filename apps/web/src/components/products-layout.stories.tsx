@@ -1,15 +1,24 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { CalendarDays, ChefHat, House, Package, Refrigerator } from "lucide-react"
 import { useState } from "react"
 import { expect, fn } from "storybook/test"
-import { AppNav } from "./app-nav"
+import { AppNav, type AppNavItem } from "./app-nav"
 import { ProductDetail, type ProductDetailData } from "./product-detail"
 import { ProductList, type ProductListItem } from "./product-list"
 import { SAMPLE_LIST, SAMPLE_LONG_LIST, SAMPLE_PRODUCTS } from "./product-samples"
 import { ProductsLayout } from "./products-layout"
 import { Toast } from "./toast"
 
+const NAV_ITEMS: ReadonlyArray<AppNavItem> = [
+  { key: "home", label: "Home", tabIcon: House },
+  { key: "inventory", label: "Pantry", tabIcon: Refrigerator },
+  { key: "products", label: "Products", tabIcon: Package },
+  { key: "recipes", label: "Recipes", tabIcon: ChefHat },
+  { key: "meal-plan", label: "Meal plan", tabIcon: CalendarDays },
+]
+
 // The whole page. Resize the canvas: list and product sit side by side from
-// 1024px, one at a time below that, and search moves to the bottom on phones.
+// 1024px, one at a time below that, and search stays in view at the top on phones.
 type PageProps = {
   showImages: boolean
   products: ReadonlyArray<ProductListItem & { detail?: ProductDetailData }>
@@ -30,12 +39,7 @@ function Page({ showImages, products: initialProducts, initial }: PageProps) {
 
   return (
     <AppNav
-      items={[
-        { key: "products", label: "Products" },
-        { key: "inventory", label: "Inventory" },
-        { key: "recipes", label: "Recipes" },
-        { key: "plan", label: "Plan" },
-      ]}
+      items={NAV_ITEMS}
       activeKey="products"
       user={{ email: "maya@example.com", name: "Maya" }}
     >
@@ -73,7 +77,7 @@ function Page({ showImages, products: initialProducts, initial }: PageProps) {
           <ProductDetail
             key={open.id}
             product={open.detail ?? { ...SAMPLE_PRODUCTS.nameOnly, name: open.name }}
-            showImage={showImages}
+            showImage
             onUse={fn()}
             onAddStock={fn()}
             onMarkOpened={fn()}
@@ -94,19 +98,21 @@ const meta: Meta<typeof Page> = {
   title: "Layouts/ProductsLayout",
   component: Page,
   parameters: { layout: "fullscreen" },
-  args: { products: SAMPLE_LIST, showImages: false },
+  args: { products: SAMPLE_LIST, showImages: true },
 }
 export default meta
 
 type Story = StoryObj<typeof Page>
 
-export const ListOnly: Story = {}
+export const ListWithImages: Story = {}
 
-export const ListOnlyWithImages: Story = { args: { showImages: true } }
+export const ListWithoutImages: Story = { args: { showImages: false } }
 
 export const ProductOpen: Story = { args: { initial: "bolognese" } }
 
-export const ProductOpenWithImages: Story = { args: { initial: "bolognese", showImages: true } }
+export const ProductOpenWithoutImages: Story = {
+  args: { initial: "bolognese", showImages: false },
+}
 
 export const FirstRun: Story = { args: { products: [] } }
 

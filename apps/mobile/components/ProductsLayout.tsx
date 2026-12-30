@@ -63,10 +63,7 @@ export function ProductsLayout({
         </ScrollView>
       ) : null}
       {toast ? (
-        <View
-          pointerEvents="box-none"
-          style={[styles.toast, wide || open ? styles.toastLow : null]}
-        >
+        <View pointerEvents="box-none" style={styles.toast}>
           {toast}
         </View>
       ) : null}
@@ -94,7 +91,5 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   side: { width: 300 },
-  // Clear of the search box under the list.
-  toast: { alignItems: "center", bottom: 132, left: 0, position: "absolute", right: 0 },
-  toastLow: { bottom: 16 },
+  toast: { alignItems: "center", bottom: 16, left: 0, position: "absolute", right: 0 },
 })

@@ -1,5 +1,5 @@
 import { fontSizes, mobileFonts, semantics } from "@kitchen-manager/design-tokens"
-import { SlidersHorizontal, X } from "lucide-react-native"
+import { SlidersHorizontal } from "lucide-react-native"
 import { useState } from "react"
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -13,10 +13,11 @@ import { SegmentedControl } from "./SegmentedControl"
 // several tags narrows to products that have all of them, so tags that would
 // leave nothing are disabled.
 
-export type ProductSort = "name" | "expiry" | "newest"
+export type ProductSort = "name" | "tags" | "expiry" | "newest"
 
 const SORT_OPTIONS: { value: ProductSort; label: string }[] = [
   { value: "name", label: "Name" },
+  { value: "tags", label: "Tags" },
   { value: "expiry", label: "Expiry" },
   { value: "newest", label: "Newest" },
 ]
@@ -129,45 +130,7 @@ export function ProductFilters({
   )
 }
 
-// The tags being filtered by, each with a way to drop it.
-export function ActiveProductTags({
-  tags,
-  onRemove,
-}: {
-  tags: ReadonlyArray<string>
-  onRemove: (tag: string) => void
-}) {
-  return tags.map((tag) => (
-    <Pressable
-      key={tag}
-      accessibilityRole="button"
-      accessibilityLabel={`Remove ${tag} filter`}
-      onPress={() => onRemove(tag)}
-      style={({ pressed }) => [styles.active, pressed && styles.activePressed]}
-    >
-      <Text style={styles.activeLabel}>{tag}</Text>
-      <X size={14} color={semantics.softForeground} strokeWidth={2} />
-    </Pressable>
-  ))
-}
-
 const styles = StyleSheet.create({
-  active: {
-    alignItems: "center",
-    backgroundColor: semantics.soft,
-    borderRadius: 999,
-    flexDirection: "row",
-    gap: 6,
-    height: 44,
-    paddingLeft: 16,
-    paddingRight: 12,
-  },
-  activeLabel: {
-    color: semantics.softForeground,
-    fontFamily: mobileFonts.sansSemibold,
-    fontSize: fontSizes.sm,
-  },
-  activePressed: { opacity: 0.85 },
   backdrop: {
     backgroundColor: "rgba(19,36,26,0.5)",
     flex: 1,

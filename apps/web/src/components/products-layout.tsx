@@ -56,7 +56,7 @@ export function ProductsLayout({
         </div>
       ) : null}
       {toast ? (
-        <div className="fixed inset-x-3 bottom-52 z-30 flex justify-center md:bottom-8">
+        <div className="fixed inset-x-3 bottom-24 z-30 flex justify-center md:bottom-8">
           {toast}
         </div>
       ) : null}

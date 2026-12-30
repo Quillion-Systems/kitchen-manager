@@ -1,4 +1,4 @@
-import { SlidersHorizontal, X } from "lucide-react"
+import { SlidersHorizontal } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Button } from "./button"
@@ -10,10 +10,11 @@ import { SegmentedControl } from "./segmented-control"
 // from `md`, a bottom sheet on phones. Picking several tags narrows to products
 // that have all of them, so tags that would leave nothing are disabled.
 
-export type ProductSort = "name" | "expiry" | "newest"
+export type ProductSort = "name" | "tags" | "expiry" | "newest"
 
 const SORT_OPTIONS: { value: ProductSort; label: string }[] = [
   { value: "name", label: "Name" },
+  { value: "tags", label: "Tags" },
   { value: "expiry", label: "Expiry" },
   { value: "newest", label: "Newest" },
 ]
@@ -174,26 +175,4 @@ export function ProductFilters({
       {open === "sheet" ? createPortal(panel, document.body) : null}
     </div>
   )
-}
-
-// The tags being filtered by, each with a way to drop it.
-export function ActiveProductTags({
-  tags,
-  onRemove,
-}: {
-  tags: ReadonlyArray<string>
-  onRemove: (tag: string) => void
-}) {
-  return tags.map((tag) => (
-    <button
-      key={tag}
-      type="button"
-      aria-label={`Remove ${tag} filter`}
-      onClick={() => onRemove(tag)}
-      className="inline-flex h-11 items-center gap-1.5 rounded-full bg-soft pr-3 pl-4 text-sm font-semibold text-soft-foreground outline-none transition-colors hover:bg-forest-300 focus-visible:ring-3 focus-visible:ring-accent"
-    >
-      {tag}
-      <X aria-hidden="true" className="size-3.5" />
-    </button>
-  ))
 }

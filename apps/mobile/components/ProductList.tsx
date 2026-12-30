@@ -3,8 +3,6 @@ import { Barcode, ChevronLeft, ChevronRight, Plus } from "lucide-react-native"
 import { useEffect, useRef, useState } from "react"
 import {
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -16,20 +14,21 @@ import { Badge } from "./Badge"
 import { Button } from "./Button"
 import { Chip } from "./Chip"
 import { IconButton, iconButtonIconColor } from "./IconButton"
-import { ActiveProductTags, ProductFilters, type ProductSort } from "./ProductFilters"
+import { ProductFilters, type ProductSort } from "./ProductFilters"
 import { ProductImage } from "./ProductImage"
 import { Expiry, SOON_DAYS } from "./ProductStock"
 import { ProductsFirstRun } from "./ProductsFirstRun"
 import { WIDE_LAYOUT_WIDTH } from "./ProductsLayout"
+import { RemovableChip } from "./RemovableChip"
 import { SearchBar } from "./SearchBar"
+import { type TableColumn, TableHeader } from "./TableHeader"
 
 // RN mirror of apps/web/src/components/product-list.tsx — the household's
 // products. One box finds, filters by tag and adds.
 //
 // It scrolls by itself, so give it a bounded height and don't put it in a
-// ScrollView. On phones the box sits under the list, in thumb reach just above
-// AppNav's tab bar. On wide tablets it's on top, and rows lay their facts out in
-// columns until a product opens beside the list (see ProductsLayout).
+// ScrollView. The box stays above it. On wide tablets rows lay their facts out
+// in columns until a product opens beside the list (see ProductsLayout).
 //
 // The search, tags and sort live here, so keep the list mounted while products
 // open and close.
@@ -58,7 +57,8 @@ export type ProductListProps = {
   // Adds a product by name. Left out, the box only searches.
   onAdd?: (name: string) => void
   onScan?: () => void
-  // A picture on each row, or an icon for products without one.
+  // A picture on each row, or an icon for products without one. On by default;
+  // meant to follow a choice in the app's settings.
   showImages?: boolean
   style?: ViewStyle
   testID?: string
@@ -71,21 +71,17 @@ export function ProductList({
   onShowAll,
   onAdd,
   onScan,
-  showImages = false,
+  showImages = true,
   style,
   testID,
 }: ProductListProps) {
   const [query, setQuery] = useState("")
   const [pickedTags, setPickedTags] = useState<ReadonlyArray<string>>([])
   const [sort, setSort] = useState<ProductSort>("name")
+  // Only the column titles reverse an order.
+  const [direction, setDirection] = useState<1 | -1>(1)
   const wide = useWindowDimensions().width >= WIDE_LAYOUT_WIDTH
   const listRef = useRef<FlatList<ProductListItem>>(null)
-
-  // How far this view's bottom is from the window's: the tab bar's height, which
-  // the keyboard covers and so mustn't be padded for again.
-  const rootRef = useRef<View>(null)
-  const [below, setBelow] = useState(0)
-  const windowHeight = useWindowDimensions().height
 
   const allTags = countTags(products)
   // A tag can go (deleted, renamed) while it's picked; ignore it then.
@@ -94,6 +90,7 @@ export function ProductList({
   const shown = sortProducts(
     products.filter((product) => matches(product, name, tags)),
     sort,
+    direction,
   )
   const shownTags = countTags(shown)
   const some = products.length > 0
@@ -111,11 +108,22 @@ export function ProductList({
     : []
 
   // A new search, filter or order starts from the top.
-  const view = [name, sort, ...tags].join("\n")
+  const view = [name, sort, direction, ...tags].join("\n")
   // biome-ignore lint/correctness/useExhaustiveDependencies: `view` is the trigger.
   useEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false })
   }, [view])
+
+  function changeSort(next: ProductSort) {
+    setSort(next)
+    setDirection(1)
+  }
+
+  // A second click on the same title reverses it.
+  function sortByTitle(next: ProductSort) {
+    if (next === sort) setDirection(direction === 1 ? -1 : 1)
+    else changeSort(next)
+  }
 
   function toggleTag(tag: string) {
     setPickedTags(tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag])
@@ -164,7 +172,15 @@ export function ProductList({
     ) : null
   const activeTags = tags.length ? (
     <View style={styles.wrap}>
-      <ActiveProductTags tags={tags} onRemove={toggleTag} />
+      {tags.map((tag) => (
+        <RemovableChip
+          key={tag}
+          removeLabel={`Remove ${tag} filter`}
+          onRemove={() => toggleTag(tag)}
+        >
+          {tag}
+        </RemovableChip>
+      ))}
     </View>
   ) : null
   const box = (
@@ -184,7 +200,7 @@ export function ProductList({
       ) : null}
       <ProductFilters
         sort={sort}
-        onSortChange={setSort}
+        onSortChange={changeSort}
         tags={[...allTags.keys()].map((tag) => ({ name: tag, count: shownTags.get(tag) ?? 0 }))}
         selectedTags={tags}
         onToggleTag={toggleTag}
@@ -195,94 +211,70 @@ export function ProductList({
   )
 
   return (
-    <View
-      ref={rootRef}
-      testID={testID}
-      onLayout={() =>
-        rootRef.current?.measureInWindow((_x, y, _width, height) =>
-          setBelow(Math.max(0, windowHeight - y - height)),
-        )
-      }
-      style={[styles.root, style]}
-    >
-      <KeyboardAvoidingView
-        style={styles.fill}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={-below}
-      >
-        <View style={styles.top}>
-          {beside && onShowAll ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={onShowAll}
-              style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
-            >
-              <ChevronLeft size={16} color={semantics.primary} strokeWidth={2} />
-              <Text style={styles.backLabel}>Full list</Text>
-            </Pressable>
-          ) : (
-            <View style={styles.heading}>
-              <Text accessibilityRole="header" style={styles.title}>
-                Products
-              </Text>
-              {some ? <Text style={styles.count}>{products.length}</Text> : null}
-            </View>
-          )}
-          {some && wide ? box : null}
-          {activeTags}
-          {some && wide ? offers : null}
-        </View>
-
-        <FlatList
-          ref={listRef}
-          data={shown}
-          keyExtractor={(product) => product.id}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          style={styles.fill}
-          contentContainerStyle={styles.listContent}
-          ListEmptyComponent={
-            some ? (
-              <NoMatches name={name} tags={tags} canAdd={!!onAdd} onClear={clear} />
-            ) : (
-              <ProductsFirstRun onAdd={onAdd} onScan={onScan} />
-            )
-          }
-          ListHeaderComponent={columns && shown.length ? <ColumnTitles /> : null}
-          stickyHeaderIndices={columns && shown.length ? [0] : undefined}
-          renderItem={({ item, index }) => (
-            <ProductRow
-              product={item}
-              first={index === 0 && !columns}
-              last={index === shown.length - 1}
-              selected={item.id === selectedId}
-              columns={columns}
-              showImage={showImages}
-              onSelect={() => onSelect?.(item)}
-            />
-          )}
-        />
-
-        {some && !wide ? (
-          <View style={styles.dock}>
-            {offers}
-            {box}
+    <View testID={testID} style={[styles.root, style]}>
+      <View style={styles.top}>
+        {beside && onShowAll ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onShowAll}
+            style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
+          >
+            <ChevronLeft size={16} color={semantics.primary} strokeWidth={2} />
+            <Text style={styles.backLabel}>Full list</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.heading}>
+            <Text accessibilityRole="header" style={styles.title}>
+              Products
+            </Text>
+            {some ? <Text style={styles.count}>{products.length}</Text> : null}
           </View>
-        ) : null}
-      </KeyboardAvoidingView>
-    </View>
-  )
-}
+        )}
+        {some ? box : null}
+        {some ? offers : null}
+        {activeTags}
+      </View>
 
-// Stays at the top while a long list scrolls.
-function ColumnTitles() {
-  return (
-    <View style={styles.titles}>
-      <Text style={[styles.columnTitle, styles.mainColumn]}>Product</Text>
-      <Text style={[styles.columnTitle, styles.tagColumn]}>Tags</Text>
-      <Text style={[styles.columnTitle, styles.factTitle]}>On hand</Text>
-      <Text style={[styles.columnTitle, styles.factTitle]}>Expires</Text>
-      <View style={styles.arrowColumn} />
+      <FlatList
+        ref={listRef}
+        data={shown}
+        keyExtractor={(product) => product.id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+        style={styles.fill}
+        contentContainerStyle={styles.listContent}
+        ListEmptyComponent={
+          some ? (
+            <NoMatches name={name} tags={tags} canAdd={!!onAdd} onClear={clear} />
+          ) : (
+            <ProductsFirstRun onAdd={onAdd} onScan={onScan} />
+          )
+        }
+        ListHeaderComponent={
+          columns && shown.length ? (
+            <TableHeader
+              columns={TITLES}
+              sortKey={sort}
+              sortDir={direction}
+              onSort={sortByTitle}
+              style={styles.titles}
+            />
+          ) : null
+        }
+        stickyHeaderIndices={columns && shown.length ? [0] : undefined}
+        renderItem={({ item, index }) => (
+          <ProductRow
+            product={item}
+            first={index === 0 && !columns}
+            last={index === shown.length - 1}
+            selected={item.id === selectedId}
+            columns={columns}
+            showImage={showImages}
+            onSelect={() => onSelect?.(item)}
+          />
+        )}
+      />
     </View>
   )
 }
@@ -423,15 +415,25 @@ function matches(product: ProductListItem, query: string, tags: ReadonlyArray<st
   )
 }
 
-function sortProducts(products: ReadonlyArray<ProductListItem>, sort: ProductSort) {
+function sortProducts(
+  products: ReadonlyArray<ProductListItem>,
+  sort: ProductSort,
+  direction: 1 | -1,
+) {
   return [...products].sort((a, b) => {
     const byName = a.name.localeCompare(b.name, undefined, { numeric: true })
+    if (sort === "tags") {
+      const [x, y] = [a.tags?.[0], b.tags?.[0]]
+      if (!x || !y) return Number(!x) - Number(!y) || byName
+      return x.localeCompare(y) * direction || byName
+    }
     if (sort === "expiry") {
-      const days = (p: ProductListItem) => p.expires?.daysLeft ?? Number.MAX_SAFE_INTEGER
-      return days(a) - days(b) || byName
+      // Without a date they go last, in either direction.
+      if (!a.expires || !b.expires) return Number(!a.expires) - Number(!b.expires) || byName
+      return (a.expires.daysLeft - b.expires.daysLeft) * direction || byName
     }
     if (sort === "newest") return (b.addedAt ?? "").localeCompare(a.addedAt ?? "") || byName
-    return byName
+    return byName * direction
   })
 }
 
@@ -442,7 +444,6 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.sm,
     maxWidth: 176,
   },
-  arrowColumn: { width: 16 },
   back: {
     alignItems: "center",
     alignSelf: "flex-start",
@@ -462,11 +463,6 @@ const styles = StyleSheet.create({
   backPressed: { backgroundColor: semantics.border },
   box: { alignItems: "center", flexDirection: "row", gap: 8 },
   boxWide: { maxWidth: 520 },
-  columnTitle: {
-    color: semantics.mutedForeground,
-    fontFamily: mobileFonts.sansSemibold,
-    fontSize: fontSizes.sm,
-  },
   count: {
     color: semantics.mutedForeground,
     fontFamily: mobileFonts.sansSemibold,
@@ -479,15 +475,7 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.xs,
     fontVariant: ["tabular-nums"],
   },
-  dock: {
-    borderTopColor: semantics.border,
-    borderTopWidth: 1,
-    gap: 8,
-    paddingBottom: 8,
-    paddingTop: 12,
-  },
   factColumn: { alignItems: "flex-end", width: 120 },
-  factTitle: { textAlign: "right", width: 120 },
   facts: { alignItems: "flex-end", flexShrink: 0, gap: 4 },
   fill: { flex: 1 },
   heading: { alignItems: "baseline", flexDirection: "row", gap: 10 },
@@ -535,7 +523,7 @@ const styles = StyleSheet.create({
   // Rows draw the card between them, so the list can stay virtualized.
   row: {
     alignItems: "center",
-    backgroundColor: semantics.surface,
+    backgroundColor: semantics.inputBackground,
     borderBottomWidth: 1,
     borderColor: semantics.border,
     borderLeftWidth: 1,
@@ -565,19 +553,23 @@ const styles = StyleSheet.create({
     fontFamily: mobileFonts.sansExtrabold,
     fontSize: fontSizes["3xl"],
   },
+  // Tops the card that the rows draw. The right padding clears their arrow.
   titles: {
-    alignItems: "center",
-    backgroundColor: semantics.muted,
-    borderColor: semantics.border,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    borderWidth: 1,
-    flexDirection: "row",
     gap: 12,
-    height: 44,
-    paddingHorizontal: 16,
+    paddingLeft: 17,
+    paddingRight: 45,
   },
   top: { gap: 12, paddingBottom: 12 },
   under: { alignItems: "center", flexDirection: "row", gap: 6 },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 })
+
+// Same widths as the cells in ProductRow.
+const TITLES: ReadonlyArray<TableColumn<ProductSort>> = [
+  { label: "Product", sortKey: "name", style: styles.mainColumn },
+  { label: "Tags", sortKey: "tags", style: styles.tagColumn },
+  { label: "On hand", align: "right", style: { width: 120 } },
+  { label: "Expires", sortKey: "expiry", align: "right", style: { width: 120 } },
+]

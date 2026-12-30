@@ -3,7 +3,7 @@ import { expect, fn, waitFor, within } from "storybook/test"
 import { ProductList } from "./product-list"
 import { SAMPLE_LIST, SAMPLE_LONG_LIST } from "./product-samples"
 
-// Below 768px the search box and filters move to a bar at the bottom.
+// Below 768px the search box and filters get their own bar, which stays in view.
 const meta: Meta<typeof ProductList> = {
   title: "Primitives/ProductList",
   component: ProductList,
@@ -27,12 +27,27 @@ const visible = (elements: HTMLElement[]) =>
 const box = (canvas: Canvas) => visible(canvas.getAllByRole("searchbox"))
 const rows = (canvas: Canvas) => canvas.getAllByRole("listitem")
 
-export const WithoutImages: Story = {
-  play: async ({ args, canvas, userEvent, step }) => {
+export const WithImages: Story = {
+  play: async ({ args, canvas, canvasElement, userEvent, step }) => {
+    await step("pictures are on by default", async () => {
+      await expect(canvasElement.querySelectorAll("li img").length).toBeGreaterThan(0)
+    })
     await step("columns are titled where there's room for columns", async () => {
       const title = canvas.getByText("On hand")
       if (window.matchMedia("(min-width: 64rem)").matches) await expect(title).toBeVisible()
       else await expect(title).not.toBeVisible()
+    })
+    await step("titles sort, and reverse on a second click", async () => {
+      const title = canvas.queryByRole("button", { name: /^Product/ })
+      if (!title) return
+      await userEvent.click(title)
+      await expect(rows(canvas)[0]).toHaveTextContent("Penne")
+      await userEvent.click(title)
+      await expect(rows(canvas)[0]).toHaveTextContent("Baby spinach")
+      await userEvent.click(canvas.getByRole("button", { name: "Tags" }))
+      await expect(rows(canvas)[0]).toHaveTextContent("Paper towels")
+      await expect(rows(canvas).at(-1)).toHaveTextContent("Mystery jar")
+      await userEvent.click(title)
     })
     await step("search matches tags as well as names", async () => {
       await userEvent.type(box(canvas), "pasta")
@@ -46,10 +61,10 @@ export const WithoutImages: Story = {
   },
 }
 
-export const WithImages: Story = {
-  args: { showImages: true },
+export const WithoutImages: Story = {
+  args: { showImages: false },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll("li img").length).toBeGreaterThan(0)
+    await expect(canvasElement.querySelector("li img")).toBeNull()
   },
 }
 
@@ -58,8 +73,8 @@ export const ProductOpen: Story = {
   args: { selectedId: "bolognese", className: "max-w-[300px]" },
 }
 
-export const ProductOpenWithImages: Story = {
-  args: { ...ProductOpen.args, showImages: true },
+export const ProductOpenWithoutImages: Story = {
+  args: { ...ProductOpen.args, showImages: false },
 }
 
 export const AddByName: Story = {
@@ -139,4 +154,4 @@ export const FirstRun: Story = {
   },
 }
 
-export const LongList: Story = { args: { products: SAMPLE_LONG_LIST, showImages: true } }
+export const LongList: Story = { args: { products: SAMPLE_LONG_LIST } }

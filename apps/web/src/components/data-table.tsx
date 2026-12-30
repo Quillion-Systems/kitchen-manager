@@ -3,6 +3,7 @@ import { useMemo, useState } from "react"
 import { Badge, type BadgeProps } from "./badge"
 import { Button } from "./button"
 import { Chip } from "./chip"
+import { type TableColumn, TableHeader } from "./table-header"
 
 export type PantryStockRow = {
   id: string
@@ -35,6 +36,14 @@ const STOCK_RANK: Record<StockLevel, number> = {
 }
 
 type SortKey = "name" | "location" | "onHand" | "keepAtLeast" | "status"
+
+const COLUMNS: ReadonlyArray<TableColumn<SortKey>> = [
+  { sortKey: "name", label: "Item" },
+  { sortKey: "location", label: "Location" },
+  { sortKey: "onHand", label: "On hand" },
+  { sortKey: "keepAtLeast", label: "Keep at least" },
+  { sortKey: "status", label: "Status" },
+]
 
 export type DataTableProps = {
   rows: ReadonlyArray<PantryStockRow>
@@ -89,14 +98,6 @@ export function DataTable({
       setSortDir(1)
     }
   }
-
-  const columns: ReadonlyArray<{ key: SortKey; label: string }> = [
-    { key: "name", label: "Item" },
-    { key: "location", label: "Location" },
-    { key: "onHand", label: "On hand" },
-    { key: "keepAtLeast", label: "Keep at least" },
-    { key: "status", label: "Status" },
-  ]
 
   return (
     <div
@@ -187,26 +188,13 @@ export function DataTable({
         }`}
       >
         <div className="min-w-[680px]">
-          <div className="grid h-12 grid-cols-[minmax(180px,2fr)_1fr_1fr_1fr_1.2fr_110px] items-center border-b border-border bg-background px-4">
-            {columns.map((col) => {
-              const active = sortKey === col.key
-              const arrow = active ? (sortDir === 1 ? "↑" : "↓") : "↕"
-              return (
-                <button
-                  key={col.key}
-                  type="button"
-                  onClick={() => toggleSort(col.key)}
-                  className={`flex h-12 items-center gap-1.5 text-left text-xs font-bold outline-none focus-visible:ring-3 focus-visible:ring-accent ${
-                    active ? "text-primary" : "text-forest-700 hover:text-primary"
-                  }`}
-                >
-                  <span>{col.label}</span>
-                  <span className="tabular-nums">{arrow}</span>
-                </button>
-              )
-            })}
-            <span />
-          </div>
+          <TableHeader
+            columns={COLUMNS}
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSort={toggleSort}
+            className="grid grid-cols-[minmax(180px,2fr)_1fr_1fr_1fr_1.2fr_110px] px-4"
+          />
 
           {filteredAndSorted.length === 0 ? (
             <div className="p-8 text-center text-sm text-forest-700">
