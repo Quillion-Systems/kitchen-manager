@@ -1,12 +1,9 @@
-import { type ReactNode, useState } from "react"
-import { Badge } from "./badge"
-import { EmptyState } from "./empty-state"
+import { useState } from "react"
 import { FactTile } from "./fact-tile"
 import { SegmentedControl } from "./segmented-control"
 
-// Single-product detail card: name, brand + tags, shelf life, and a nutrition
-// facts table. Presentational and controlled by props, like ShoppingList; the
-// caller maps a product row onto `ProductViewData`.
+// Two of the facts about a product that ProductDetail shows: how long it lasts
+// and its nutrition.
 //
 // Nutrition amounts follow the data model: they are stored per 100 g, per
 // 100 ml, or per 1 of a named unit ("per 1 egg"), and `servingSize` (in that
@@ -31,23 +28,6 @@ export type ProductNutrition = {
   sodiumMg?: number | null
 }
 
-export type ProductViewData = {
-  name: string
-  brand?: string | null
-  barcode?: string | null
-  isNonFood?: boolean
-  shelfLifeDays?: number | null
-  openedShelfLifeDays?: number | null
-  nutrition?: ProductNutrition | null
-}
-
-export type ProductViewProps = {
-  product: ProductViewData
-  // Slot for edit / delete buttons in the header.
-  actions?: ReactNode
-  className?: string
-}
-
 type NutrientKey = Exclude<keyof ProductNutrition, "basis" | "unitName" | "servingSize">
 
 // Display order. `indent` nests a sub-nutrient under its parent, like a label.
@@ -61,45 +41,6 @@ const ROWS: Array<{ key: NutrientKey; label: string; unit: string; indent?: bool
   { key: "proteinG", label: "Protein", unit: "g" },
   { key: "sodiumMg", label: "Sodium", unit: "mg" },
 ]
-
-export function ProductView({ product, actions, className }: ProductViewProps) {
-  const { nutrition } = product
-  const showNutrition = !product.isNonFood && hasNutrition(nutrition)
-
-  return (
-    <article
-      className={`flex w-full flex-col gap-6 rounded-3xl border border-border bg-surface p-4 sm:p-6 ${className ?? ""}`}
-    >
-      <header className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          {product.brand ? (
-            <span className="text-2xs font-normal uppercase tracking-[0.06em] text-forest-700">
-              {product.brand}
-            </span>
-          ) : null}
-          <h2 className="text-2xl font-extrabold text-foreground">{product.name}</h2>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            {product.isNonFood ? <Badge variant="neutral">Non-food</Badge> : null}
-            {product.barcode ? (
-              <span className="text-xs tabular-nums text-muted-foreground">{product.barcode}</span>
-            ) : null}
-          </div>
-        </div>
-        {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
-      </header>
-
-      <ShelfLife days={product.shelfLifeDays} openedDays={product.openedShelfLifeDays} />
-
-      {product.isNonFood ? null : showNutrition && nutrition ? (
-        <NutritionFacts nutrition={nutrition} />
-      ) : (
-        <EmptyState>No nutrition facts recorded for this product.</EmptyState>
-      )}
-    </article>
-  )
-}
-
-// The pieces below are exported so the product page can place them on their own.
 
 // Whether any amount is filled in; a product can have a nutrition row that's blank.
 export function hasNutrition(nutrition?: ProductNutrition | null): boolean {

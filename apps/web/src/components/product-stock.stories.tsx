@@ -16,7 +16,8 @@ const meta: Meta<typeof StockSummary> = {
     lotCount: stock.lots.length,
     onUse: fn(),
     onAdd: fn(),
-    className: "max-w-[640px]",
+    onAddToList: fn(),
+    className: "max-w-[472px]",
   },
 }
 export default meta
@@ -32,9 +33,7 @@ export const Default: Story = {
   },
 }
 
-export const WithLots: Story = {
-  args: { children: <StockLotList lots={stock.lots} onMarkOpened={fn()} /> },
-}
+export const OnYourList: Story = { args: { onAddToList: fn(), onList: true } }
 
 // Used up: nothing to use, so adding is the one action.
 export const NoneLeft: Story = {

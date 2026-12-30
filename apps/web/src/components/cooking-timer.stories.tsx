@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { ActiveCookCard, CookingTimer } from "./cooking-timer"
 
 const meta: Meta<typeof CookingTimer> = {
-  title: "Primitives/CookingTimer",
+  title: "Not used yet/CookingTimer",
   component: CookingTimer,
 }
 

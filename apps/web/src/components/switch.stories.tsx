@@ -6,7 +6,7 @@ import { Switch } from "./switch"
 // the right (justify-between). Wrap stories in a sized container so the
 // layout matches the real settings-page look.
 const meta: Meta<typeof Switch> = {
-  title: "Primitives/Switch",
+  title: "Not used yet/Switch",
   component: Switch,
   parameters: { layout: "centered" },
   decorators: [

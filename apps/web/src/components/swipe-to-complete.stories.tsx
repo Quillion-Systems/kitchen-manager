@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { SwipeToComplete } from "./swipe-to-complete"
 
 const meta: Meta<typeof SwipeToComplete> = {
-  title: "Primitives/SwipeToComplete",
+  title: "Not used yet/SwipeToComplete",
   component: SwipeToComplete,
 }
 

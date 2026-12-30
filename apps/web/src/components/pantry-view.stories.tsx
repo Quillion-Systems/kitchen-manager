@@ -132,7 +132,6 @@ function Page({ items: start, loading, onScan }: PageProps) {
     <ProductDetail
       key={open.id}
       showImage
-      layout="compact"
       product={sampleDetail(open)}
       onUse={() => setForm({ kind: "use", id: open.id })}
       onAddStock={() => setForm({ kind: "add", name: open.name, itemId: open.id })}
@@ -337,6 +336,8 @@ export const FirstRun: Story = {
     const form = await dialog("Add to pantry")
     await expect(form.getByLabelText("What is it?")).toHaveValue("Milk")
     await userEvent.click(form.getByRole("button", { name: "Add" }))
+    // The form says it too, until it has left.
+    await closed()
     await expect(await canvas.findByText("1 carton")).toBeVisible()
   },
 }

@@ -22,7 +22,7 @@ import { useSlider } from "./motion"
 
 // Mobile counterpart of the web AppNav's `layout="mobile"` branch: top bar
 // (logo + account menu), content slot, bottom pill tab bar with an optional
-// "More" sheet. Like DashboardShell it has no routing knowledge — callers
+// "More" sheet. It has no routing knowledge — callers
 // pass `onNavigate` and drive expo-router (or anything else) themselves.
 
 export type AppNavItem = {
@@ -524,8 +524,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   // As words, the active tab hugs its "✱ Label" while inactive tabs share the remaining
-  // width — DashboardShell's approach, so the longer active label doesn't
-  // truncate on narrow phones.
+  // width, so the longer active label doesn't truncate on narrow phones.
   tabActive: { paddingHorizontal: 16 },
   tabBar: {
     alignItems: "center",

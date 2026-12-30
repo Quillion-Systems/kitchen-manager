@@ -10,9 +10,6 @@ export type PaneStep = { title: string; back: () => void; content: ReactNode }
 // How a field inside a sheet shows its step. Null outside of one.
 export const PaneContext = createContext<((step: PaneStep | null) => void) | null>(null)
 
-// Whether there's a sheet around to hold a step.
-export const useInSheet = () => useContext(PaneContext) !== null
-
 export type ChoicePanelProps = {
   open: boolean
   title: string

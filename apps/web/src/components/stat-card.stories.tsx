@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { StatCard } from "./stat-card"
 
 const meta: Meta<typeof StatCard> = {
-  title: "Primitives/StatCard",
+  title: "Not used yet/StatCard",
   component: StatCard,
   parameters: { layout: "centered" },
   argTypes: {

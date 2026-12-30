@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { StickyActionBar } from "./sticky-action-bar"
 
 const meta: Meta<typeof StickyActionBar> = {
-  title: "Primitives/StickyActionBar",
+  title: "Not used yet/StickyActionBar",
   component: StickyActionBar,
   args: {
     eyebrow: "3 missing ingredients",

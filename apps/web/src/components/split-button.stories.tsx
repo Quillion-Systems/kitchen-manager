@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { ExportActionsShowcase, SplitButton } from "./split-button"
 
 const meta: Meta<typeof SplitButton> = {
-  title: "Primitives/SplitButton",
+  title: "Not used yet/SplitButton",
   component: SplitButton,
 }
 

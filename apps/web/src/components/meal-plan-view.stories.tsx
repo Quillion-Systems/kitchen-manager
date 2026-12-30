@@ -163,7 +163,6 @@ function Page(props: PageProps) {
       <Drawer open={!!product} label={product ?? ""} onClose={() => setProduct(null)}>
         <ProductDetail
           key={product}
-          layout="compact"
           showImage
           product={{ ...SAMPLE_PRODUCTS.nameOnly, name: product ?? "" }}
         />

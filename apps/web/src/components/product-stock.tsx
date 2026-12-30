@@ -1,5 +1,4 @@
 import { Check, MapPin, PackageOpen, PencilLine, Plus, ShoppingCart, Utensils } from "lucide-react"
-import type { ReactNode } from "react"
 import { Badge } from "./badge"
 import { Button } from "./button"
 import { IconButton } from "./icon-button"
@@ -66,8 +65,6 @@ export type StockSummaryProps = {
   onAddToList?: () => void
   // Already on the shopping list, so the button says so instead.
   onList?: boolean
-  // Usually the lots, on a white card inside the panel.
-  children?: ReactNode
   className?: string
 }
 
@@ -81,7 +78,6 @@ export function StockSummary({
   onAdd,
   onAddToList,
   onList = false,
-  children,
   className,
 }: StockSummaryProps) {
   const soon = useFirst && useFirst.daysLeft >= 0 && useFirst.daysLeft <= 1
@@ -145,7 +141,6 @@ export function StockSummary({
           </Button>
         ) : null}
       </div>
-      {children}
     </section>
   )
 }

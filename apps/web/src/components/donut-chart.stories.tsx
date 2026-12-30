@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { DonutChart } from "./donut-chart"
 
 const meta: Meta<typeof DonutChart> = {
-  title: "Primitives/DonutChart",
+  title: "Not used yet/DonutChart",
   component: DonutChart,
   args: {
     centerValue: "48",

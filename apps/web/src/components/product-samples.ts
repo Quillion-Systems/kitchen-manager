@@ -19,7 +19,6 @@ export const BAG = picture(
 const bolognese: ProductDetailData = {
   name: "Bolognese sauce",
   brand: "Barilla",
-  barcode: "8076809513722",
   tags: ["Sauces", "Pasta night", "Freezes well"],
   imageUrl: JAR,
   shelfLifeDays: 365,
@@ -165,7 +164,6 @@ export const SAMPLE_PRODUCTS = {
     ...empty,
     name: "Paper towels",
     brand: "Bounty",
-    barcode: "0037000744931",
     isNonFood: true,
     tags: ["Cleaning", "Paper goods"],
     stock: {

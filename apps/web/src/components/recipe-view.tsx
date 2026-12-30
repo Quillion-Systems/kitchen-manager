@@ -9,7 +9,7 @@ import { Stepper } from "./stepper"
 
 // Single-recipe detail card: title, description, time + servings facts, tags,
 // an ingredient list that scales with a servings stepper, and numbered steps.
-// Presentational and props-driven like ShoppingList / ProductView; the caller
+// Presentational and props-driven like ShoppingList; the caller
 // maps a stored recipe onto `RecipeViewData`.
 //
 // Ingredients and steps can be grouped under section headings ("For the

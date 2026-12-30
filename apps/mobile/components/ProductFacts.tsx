@@ -1,15 +1,11 @@
-import { fontSizes, mobileFonts, primitives, semantics } from "@kitchen-manager/design-tokens"
-import { type ReactNode, useState } from "react"
-import { StyleSheet, Text, View, type ViewStyle } from "react-native"
-import { Badge } from "./Badge"
-import { EmptyState } from "./EmptyState"
+import { fontSizes, mobileFonts, semantics } from "@kitchen-manager/design-tokens"
+import { useState } from "react"
+import { StyleSheet, Text, View } from "react-native"
 import { FactTile } from "./FactTile"
 import { SegmentedControl } from "./SegmentedControl"
 
-// RN mirror of apps/web/src/components/product-view.tsx — single-product
-// detail card: name, brand + tags, shelf life, and a nutrition facts table.
-// Presentational and controlled by props; the caller maps a product row onto
-// `ProductViewData`.
+// RN mirror of apps/web/src/components/product-facts.tsx — two of the facts about
+// a product that ProductDetail shows: how long it lasts and its nutrition.
 //
 // Nutrition amounts follow the data model: they are stored per 100 g, per
 // 100 ml, or per 1 of a named unit ("per 1 egg"), and `servingSize` (in that
@@ -34,23 +30,6 @@ export type ProductNutrition = {
   sodiumMg?: number | null
 }
 
-export type ProductViewData = {
-  name: string
-  brand?: string | null
-  barcode?: string | null
-  isNonFood?: boolean
-  shelfLifeDays?: number | null
-  openedShelfLifeDays?: number | null
-  nutrition?: ProductNutrition | null
-}
-
-export type ProductViewProps = {
-  product: ProductViewData
-  // Slot for edit / delete buttons in the header.
-  actions?: ReactNode
-  style?: ViewStyle
-}
-
 type NutrientKey = Exclude<keyof ProductNutrition, "basis" | "unitName" | "servingSize">
 
 // Display order. `indent` nests a sub-nutrient under its parent, like a label.
@@ -64,49 +43,6 @@ const ROWS: Array<{ key: NutrientKey; label: string; unit: string; indent?: bool
   { key: "proteinG", label: "Protein", unit: "g" },
   { key: "sodiumMg", label: "Sodium", unit: "mg" },
 ]
-
-export function ProductView({ product, actions, style }: ProductViewProps) {
-  const { nutrition } = product
-  const showNutrition = !product.isNonFood && hasNutrition(nutrition)
-
-  return (
-    <View style={[styles.card, style]}>
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          {product.brand ? <Text style={styles.eyebrow}>{product.brand}</Text> : null}
-          <Text style={styles.title} accessibilityRole="header">
-            {product.name}
-          </Text>
-          {product.isNonFood || product.barcode ? (
-            <View style={styles.meta}>
-              {product.isNonFood ? (
-                <Badge variant="neutral">
-                  {/* Badge wraps children in its own Text; the inner one
-                      inherits that style and satisfies the raw-text lint. */}
-                  <Text>Non-food</Text>
-                </Badge>
-              ) : null}
-              {product.barcode ? <Text style={styles.barcode}>{product.barcode}</Text> : null}
-            </View>
-          ) : null}
-        </View>
-        {actions ? <View style={styles.actions}>{actions}</View> : null}
-      </View>
-
-      <ShelfLife days={product.shelfLifeDays} openedDays={product.openedShelfLifeDays} />
-
-      {product.isNonFood ? null : showNutrition && nutrition ? (
-        <NutritionFacts nutrition={nutrition} />
-      ) : (
-        <EmptyState>
-          <Text>No nutrition facts recorded for this product.</Text>
-        </EmptyState>
-      )}
-    </View>
-  )
-}
-
-// The pieces below are exported so the product page can place them on their own.
 
 // Whether any amount is filled in; a product can have a nutrition row that's blank.
 export function hasNutrition(nutrition?: ProductNutrition | null): boolean {
@@ -205,48 +141,6 @@ function formatDays(days: number): string {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: semantics.surface,
-    borderColor: semantics.border,
-    borderRadius: 24,
-    borderWidth: 1,
-    gap: 24,
-    padding: 16,
-    width: "100%",
-  },
-  header: {
-    alignItems: "flex-start",
-    flexDirection: "row",
-    gap: 12,
-    justifyContent: "space-between",
-  },
-  headerText: { flex: 1, gap: 4, minWidth: 0 },
-  eyebrow: {
-    color: primitives.forest[700],
-    fontFamily: mobileFonts.sansRegular,
-    fontSize: fontSizes["2xs"],
-    letterSpacing: fontSizes["2xs"] * 0.06,
-    textTransform: "uppercase",
-  },
-  title: {
-    color: semantics.foreground,
-    fontFamily: mobileFonts.sansExtrabold,
-    fontSize: fontSizes["2xl"],
-  },
-  meta: {
-    alignItems: "center",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 4,
-  },
-  barcode: {
-    color: semantics.mutedForeground,
-    fontFamily: mobileFonts.sansRegular,
-    fontSize: fontSizes.xs,
-    fontVariant: ["tabular-nums"],
-  },
-  actions: { alignItems: "center", flexDirection: "row", flexShrink: 0, gap: 8 },
   shelf: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   shelfTile: { flexBasis: 150, flexGrow: 1 },
   section: { gap: 12 },

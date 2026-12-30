@@ -9,7 +9,6 @@ import {
   ShoppingCart,
   Utensils,
 } from "lucide-react-native"
-import type { ReactNode } from "react"
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native"
 import { Badge } from "./Badge"
 import { IconButton } from "./IconButton"
@@ -74,8 +73,6 @@ export type StockSummaryProps = {
   onAddToList?: () => void
   // Already on the shopping list, so the button says so instead.
   onList?: boolean
-  // Usually the lots, on a white card inside the panel.
-  children?: ReactNode
   style?: ViewStyle
   testID?: string
 }
@@ -90,7 +87,6 @@ export function StockSummary({
   onAdd,
   onAddToList,
   onList = false,
-  children,
   style,
   testID,
 }: StockSummaryProps) {
@@ -129,7 +125,6 @@ export function StockSummary({
           />
         ) : null}
       </View>
-      {children}
     </View>
   )
 }

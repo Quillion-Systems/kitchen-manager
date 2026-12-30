@@ -11,7 +11,7 @@ const MEAL_PREP_TASKS = [
 ]
 
 const meta: Meta<typeof Checklist> = {
-  title: "Primitives/Checklist",
+  title: "Not used yet/Checklist",
   component: Checklist,
   args: {
     items: MEAL_PREP_TASKS,

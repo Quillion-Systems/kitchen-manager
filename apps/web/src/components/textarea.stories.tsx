@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { Textarea, TextareaField } from "./textarea"
 
 const meta: Meta<typeof Textarea> = {
-  title: "Primitives/Textarea",
+  title: "Not used yet/Textarea",
   component: Textarea,
   args: {
     placeholder: "Substitutions, storage tips, or what to serve alongside…",

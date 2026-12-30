@@ -65,7 +65,7 @@ function Interactive({ initial }: { initial: ShoppingItem[] }) {
 }
 
 const meta: Meta<typeof ShoppingList> = {
-  title: "Primitives/ShoppingList",
+  title: "Not used yet/ShoppingList",
   component: ShoppingList,
   parameters: { layout: "padded" },
 }

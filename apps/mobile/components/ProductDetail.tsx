@@ -1,9 +1,9 @@
 import { fontSizes, mobileFonts, semantics } from "@kitchen-manager/design-tokens"
 import { type ReactNode, useState } from "react"
-import { StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native"
+import { StyleSheet, Text, View, type ViewStyle } from "react-native"
 import { Button } from "./Button"
 import { EmptyState } from "./EmptyState"
-import { WIDE_LAYOUT_WIDTH } from "./layout"
+import { hasNutrition, NutritionFacts, type ProductNutrition, ShelfLife } from "./ProductFacts"
 import type { ProductFormSection } from "./ProductForm"
 import { ProductHeader } from "./ProductHeader"
 import { ProductHistory, type ProductHistoryEvent } from "./ProductHistory"
@@ -21,7 +21,6 @@ import {
   type StockSummaryProps,
 } from "./ProductStock"
 import { type ProductUnitConversion, ProductUnits } from "./ProductUnits"
-import { hasNutrition, NutritionFacts, type ProductViewData, ShelfLife } from "./ProductView"
 import { Tabs } from "./Tabs"
 
 // RN mirror of apps/web/src/components/product-detail.tsx — everything the
@@ -29,13 +28,18 @@ import { Tabs } from "./Tabs"
 // sits in tabs. Presentational: the caller maps synced rows onto
 // `ProductDetailData` and handles the actions.
 //
-// On phones the lots are the first tab, and related sections share one ("Meals",
-// "Facts"). From 1024, beside the product list, the lots sit in the stock panel
-// and each section has its own tab.
+// Purchases are the first tab, and related sections share one ("Meals", "Facts").
+// It's narrow at every width: a Drawer on tablets, a page of its own on phones.
 
-export type ProductDetailData = ProductViewData & {
+export type ProductDetailData = {
+  name: string
+  brand?: string | null
+  isNonFood?: boolean
   tags?: ReadonlyArray<string>
   imageUrl?: string | null
+  shelfLifeDays?: number | null
+  openedShelfLifeDays?: number | null
+  nutrition?: ProductNutrition | null
   stock: Pick<StockSummaryProps, "total" | "standardTotal" | "useFirst"> & {
     lots: ReadonlyArray<StockLot>
   }
@@ -65,8 +69,6 @@ export type ProductDetailProps = {
   lotSwipe?: LotSwipe
   // Changes one purchase: how much is left, where it is or its date.
   onEditLot?: (lot: StockLot) => void
-  // "compact" is for a Drawer. The other two follow the screen or force one.
-  layout?: "responsive" | "compact" | "wide"
   style?: ViewStyle
 }
 
@@ -87,11 +89,8 @@ export function ProductDetail({
   onDelete,
   lotSwipe,
   onEditLot,
-  layout = "responsive",
   style,
 }: ProductDetailProps) {
-  const roomy = useWindowDimensions().width >= WIDE_LAYOUT_WIDTH
-  const wide = layout === "responsive" ? roomy : layout === "wide"
   const { stock, history, isNonFood } = product
   const food = !isNonFood
 
@@ -137,7 +136,7 @@ export function ProductDetail({
     )
   const units = <ProductUnits conversions={product.conversions} />
 
-  const compactSections: Section[] = [
+  const sections: Section[] = [
     {
       value: "stock",
       label: "Stock",
@@ -176,27 +175,6 @@ export function ProductDetail({
       ),
     },
   ]
-  const wideSections: Section[] = [
-    ...(food
-      ? [
-          { value: "plan", label: "Meal plan", body: plan },
-          { value: "recipes", label: "Recipes", body: recipes },
-        ]
-      : []),
-    { value: "history", label: "History", body: log },
-    ...(food ? [{ value: "nutrition", label: "Nutrition", body: nutrition }] : []),
-    {
-      value: "life",
-      label: "Shelf life and measures",
-      body: (
-        <>
-          <Titled title="Shelf life">{shelfLife}</Titled>
-          <Titled title="How it's measured">{units}</Titled>
-        </>
-      ),
-    },
-  ]
-
   return (
     <View style={[styles.root, style]}>
       <ProductHeader
@@ -208,7 +186,6 @@ export function ProductDetail({
         showImage={showImage}
         onEdit={onEdit && (() => onEdit())}
         onDelete={onDelete}
-        compact={layout === "compact"}
       />
       <StockSummary
         total={stock.total}
@@ -220,23 +197,21 @@ export function ProductDetail({
         onAdd={onAddStock}
         onAddToList={onAddToList}
         onList={onList}
-      >
-        {wide && stock.lots.length ? lots : null}
-      </StockSummary>
-      <SectionTabs sections={wide ? wideSections : compactSections} spread={!wide} />
+      />
+      <SectionTabs sections={sections} />
     </View>
   )
 }
 
-function SectionTabs({ sections, spread }: { sections: Section[]; spread: boolean }) {
+function SectionTabs({ sections }: { sections: Section[] }) {
   const [value, setValue] = useState<string | null>(null)
   // Falls back to the first tab, also when the picked one goes away (a product
-  // is marked non-food, or a tablet is turned).
+  // is marked non-food).
   const current = sections.find((s) => s.value === value) ?? sections[0]
   if (!current) return null
   return (
     <>
-      <Tabs options={sections} value={current.value} onValueChange={setValue} spread={spread} />
+      <Tabs options={sections} value={current.value} onValueChange={setValue} spread />
       <View style={styles.panel}>{current.body}</View>
     </>
   )

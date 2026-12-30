@@ -22,7 +22,7 @@ export type ProductImageProps = {
   // Picks the stand-in icon; the first tag with one wins.
   tags?: ReadonlyArray<string>
   isNonFood?: boolean
-  // "sm" for list rows, "lg" for the product page (smaller below `xl`, to leave room for the name).
+  // "sm" for list rows, "lg" for the product page.
   size?: "sm" | "lg"
   className?: string
 }
@@ -42,7 +42,7 @@ const TAG_ICONS: Record<string, LucideIcon> = {
 
 const SIZES = {
   sm: { box: "size-12 rounded-xl", icon: "size-5" },
-  lg: { box: "size-16 rounded-2xl xl:size-28 xl:rounded-3xl", icon: "size-7 xl:size-10" },
+  lg: { box: "size-16 rounded-2xl", icon: "size-7" },
 }
 
 export function ProductImage({
