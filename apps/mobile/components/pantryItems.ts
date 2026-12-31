@@ -38,7 +38,7 @@ const FRACTIONS: [number, string][] = [
   [0.75, "¾"],
 ]
 // Written the same for one and for many.
-const SYMBOLS = ["g", "kg", "mg", "ml", "mL", "l", "L", "oz", "fl oz", "lb", "tbsp", "tsp"]
+const SYMBOLS = ["g", "kg", "mg", "ml", "mL", "l", "L", "oz", "fl oz", "lb", "tbsp", "tsp", "each"]
 
 // "½", "1½", "2.4"
 export function quantityText(quantity: number): string {

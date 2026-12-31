@@ -156,7 +156,9 @@ function MealPlan() {
           onOpenEntry={(entry) => {
             if (entry.kind === "recipe" && entry.recipe_id) {
               navigate({ to: "/recipes/$recipeId", params: { recipeId: entry.recipe_id } })
-            } else if (entry.kind === "product") navigate({ to: "/products" })
+            } else if (entry.kind === "product" && entry.product_id) {
+              navigate({ to: "/inventory", search: { item: entry.product_id } })
+            }
           }}
           onEditSlots={() => {
             setEditingSlots(true)

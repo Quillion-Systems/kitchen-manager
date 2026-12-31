@@ -1,5 +1,5 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router"
-import { CalendarDays, ChefHat, House, Package, Refrigerator } from "lucide-react"
+import { CalendarDays, ChefHat, House, Refrigerator } from "lucide-react"
 import type { ReactNode } from "react"
 import { AppNav, type AppNavItem } from "#/components/app-nav"
 import { Tooltips } from "#/components/tooltips"
@@ -9,7 +9,6 @@ import { signOut } from "#/lib/auth-client"
 export const APP_NAV_ITEMS: ReadonlyArray<AppNavItem & { to: string }> = [
   { key: "home", label: "Home", tabIcon: House, to: "/" },
   { key: "inventory", label: "Pantry", tabIcon: Refrigerator, to: "/inventory" },
-  { key: "products", label: "Products", tabIcon: Package, to: "/products" },
   { key: "recipes", label: "Recipes", tabIcon: ChefHat, to: "/recipes" },
   { key: "meal-plan", label: "Meal plan", tabIcon: CalendarDays, to: "/meal-plan" },
 ]
@@ -33,7 +32,7 @@ export function navKeyFor(pathname: string): string {
 
 // Pages already in the new design, which brings its own light colours. The
 // rest keep the old dark panel until they're redesigned.
-const REDESIGNED = ["/meal-plan"]
+const REDESIGNED = ["/meal-plan", "/inventory"]
 const isRedesigned = (pathname: string) =>
   REDESIGNED.some((to) => pathname === to || pathname.startsWith(`${to}/`))
 

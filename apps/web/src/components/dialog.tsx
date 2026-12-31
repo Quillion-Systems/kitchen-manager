@@ -19,7 +19,8 @@ export type DialogProps = {
   radioOptions?: ReadonlyArray<DialogRadioOption>
   selectedRadio?: string
   onRadioChange?: (value: string) => void
-  cancelLabel?: string
+  // null leaves the Cancel button out, for a notice with one way out.
+  cancelLabel?: string | null
   onCancel?: () => void
   confirmLabel?: string
   onConfirm?: () => void
@@ -134,13 +135,15 @@ export function Dialog({
 
       {footerLayout === "touch" ? (
         <div className="mt-1 grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
-          <button
-            type="button"
-            onClick={onCancel ?? onClose}
-            className="h-14 rounded-[18px] border-[1.5px] border-input bg-transparent px-4 text-base font-semibold text-primary transition-colors hover:bg-background focus-visible:ring-3 focus-visible:ring-accent focus-visible:outline-none sm:h-16"
-          >
-            {cancelLabel}
-          </button>
+          {cancelLabel === null ? null : (
+            <button
+              type="button"
+              onClick={onCancel ?? onClose}
+              className="h-14 rounded-[18px] border-[1.5px] border-input bg-transparent px-4 text-base font-semibold text-primary transition-colors hover:bg-background focus-visible:ring-3 focus-visible:ring-accent focus-visible:outline-none sm:h-16"
+            >
+              {cancelLabel}
+            </button>
+          )}
           <button
             type="button"
             onClick={onConfirm}
@@ -155,14 +158,16 @@ export function Dialog({
         </div>
       ) : (
         <div className="mt-1 flex flex-col-reverse gap-2 min-[400px]:flex-row min-[400px]:justify-end">
-          <Button
-            variant="white"
-            size="md"
-            onClick={onCancel ?? onClose}
-            className="w-full border-input px-5 text-sm text-primary min-[400px]:w-auto"
-          >
-            {cancelLabel}
-          </Button>
+          {cancelLabel === null ? null : (
+            <Button
+              variant="white"
+              size="md"
+              onClick={onCancel ?? onClose}
+              className="w-full border-input px-5 text-sm text-primary min-[400px]:w-auto"
+            >
+              {cancelLabel}
+            </Button>
+          )}
           <button
             type="button"
             onClick={onConfirm}

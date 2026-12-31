@@ -135,6 +135,9 @@ export type AddStockFormProps = {
   today: string
   // Adding a new item, how it usually comes. Eggs aren't bought by the pack.
   defaultsFor?: (name: string) => { unit: string; place: string } | undefined
+  // The units it can be counted in, for an item they have (its id) or a new one
+  // (null). Leave out to keep the unit from the last purchase, with no choice.
+  unitsFor?: (itemId: string | null) => ReadonlyArray<string>
   onAdd: (stock: NewStock) => void
   onClose: () => void
 }
@@ -153,6 +156,7 @@ export function AddStockForm({
   tagOptions,
   today,
   defaultsFor,
+  unitsFor,
   onAdd,
   onClose,
 }: AddStockFormProps) {
@@ -167,16 +171,25 @@ export function AddStockForm({
     const usual = item?.usual ??
       item?.lots[0] ??
       defaultsFor?.(text) ?? { unit: "pack", place: places[0] ?? "" }
+    // A unit it can't be counted in gives way to "each", or the first it can.
+    const choices = unitsFor?.(item?.id ?? null)
+    const unit =
+      !choices || choices.includes(usual.unit)
+        ? usual.unit
+        : choices.includes("each")
+          ? "each"
+          : (choices[0] ?? usual.unit)
     return {
-      unit: usual.unit,
+      unit,
       place: usual.place,
       expiresOn: null as string | null,
-      quantity: firstQuantity(usual.unit),
+      quantity: firstQuantity(unit),
     }
   }
 
   const nameId = useId()
   const brandId = useId()
+  const unitId = useId()
   const [first] = useState(() => match(startName, itemId))
   const [id, setId] = useState(itemId)
   const [name, setName] = useState(first?.name ?? startName)
@@ -353,6 +366,20 @@ export function AddStockForm({
           unit={form.unit}
           onChange={(quantity) => setForm({ ...form, quantity })}
         />
+        {unitsFor ? (
+          <label htmlFor={unitId} className="sr-only">
+            Unit
+          </label>
+        ) : null}
+        {unitsFor ? (
+          <Select
+            id={unitId}
+            title="Counted in"
+            value={form.unit}
+            onValueChange={(unit) => setForm({ ...form, unit, quantity: firstQuantity(unit) })}
+            options={unitsFor(known?.id ?? null).map((word) => ({ value: word, label: word }))}
+          />
+        ) : null}
       </div>
       <PlaceAndDate
         place={form.place}

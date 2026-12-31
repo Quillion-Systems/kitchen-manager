@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test"
 import { PASSWORD, uniqueEmail } from "./helpers"
 
-// Full offline-first CRUD through the UI: add → list → edit → delete, with a
-// product pre-created so there's something for the inventory row to point at.
+// Full offline-first flow through the Pantry: add → list → use → delete.
 // Writes land in local SQLite immediately; the connector replays them to the
 // API in the background. The list is a live PowerSync query, so each assertion
 // after a write reflects the local state right away without a reload.
@@ -23,39 +22,31 @@ test.skip("inventory CRUD through the UI", async ({ page }) => {
   await page.getByRole("button", { name: "Create account" }).click()
   await expect(page.getByText(email)).toBeVisible()
 
-  // Add a product first — inventory rows reference it. Products page is a
-  // separate flow with its own PowerSync hydration, so wait for the row to
-  // appear in the list before moving on.
-  await page.goto("/products")
-  await page.getByPlaceholder("Product name…").fill("Flour")
-  await page.getByRole("button", { name: "Add product" }).click()
-  await expect(page.getByText("Flour", { exact: true })).toBeVisible()
-
-  // Now log an inventory lot. Product + unit auto-default to their first
-  // option, so we only need to type the quantity to make a valid submission.
+  // The Pantry adds the product and its first purchase in one go.
   await page.goto("/inventory")
-  await page.getByLabel("Quantity").fill("500")
-  await page.getByRole("button", { name: "Add inventory" }).click()
+  await page.getByRole("button", { name: "Add an item" }).click()
+  const form = page.getByRole("dialog")
+  await form.getByLabel("What is it?").fill("Flour")
+  await form.getByLabel("Unit").click()
+  await page.getByRole("option", { name: "g", exact: true }).click()
+  await form.getByRole("button", { name: "Add", exact: true }).click()
 
-  // Row appears with product name and formatted qty+unit.
+  // One row per product, with how much there is.
   await expect(page.getByText("Flour", { exact: true })).toBeVisible()
   await expect(page.getByText(/500\s+g/)).toBeVisible()
 
-  // Edit the qty via the modal. Scope the "Quantity" lookup to the dialog —
-  // the add form also has a Quantity input and both are on the page.
-  await page.getByRole("button", { name: "Edit Flour" }).click()
-  const dialog = page.getByRole("dialog")
-  await expect(dialog).toBeVisible()
-  await dialog.getByLabel("Quantity").fill("250")
-  await dialog.getByRole("button", { name: "Save" }).click()
+  // Use some from the product page.
+  await page.getByText("Flour", { exact: true }).click()
+  await page.getByRole("button", { name: "Use some" }).click()
+  await page.getByRole("dialog").last().getByRole("button", { name: /^Use / }).click()
+  await expect(page.getByText(/300\s+g/).first()).toBeVisible()
 
-  await expect(dialog).not.toBeVisible()
-  await expect(page.getByText(/250\s+g/)).toBeVisible()
-  await expect(page.getByText(/500\s+g/)).toBeHidden()
-
-  // Delete the row — soft-delete under the hood; vanishes from the list
-  // immediately via the live query.
-  await page.getByRole("button", { name: "Delete Flour" }).click()
-  await expect(page.getByText(/250\s+g/)).toBeHidden()
-  await expect(page.getByText("No inventory yet")).toBeVisible()
+  // Delete it from the product page, which asks first.
+  await page
+    .getByRole("button", { name: /More|actions/i })
+    .first()
+    .click()
+  await page.getByRole("menuitem", { name: /Delete/ }).click()
+  await page.getByRole("button", { name: "Delete product" }).click()
+  await expect(page.getByText("What's in your kitchen?")).toBeVisible()
 })
