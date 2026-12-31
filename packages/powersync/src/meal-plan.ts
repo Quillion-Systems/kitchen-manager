@@ -504,3 +504,71 @@ async function renumber(
     ])
   }
 }
+
+// ---------------------------------------------------------------------------
+// Undo
+
+// Where an entry is now, as a spot to move it back to: its meal, in front of
+// whatever follows it there. `entries` is the plan as shown, in order.
+export function spotOf(
+  entry: PlanEntryRow,
+  entries: PlanEntryRow[],
+  slots: MealSlotRow[],
+): PlanSpot {
+  const slotId = slotFor(entry, slots)
+  const meal = entries.filter((e) => e.date === entry.date && slotFor(e, slots) === slotId)
+  const next = meal[meal.findIndex((e) => e.id === entry.id) + 1]
+  return {
+    date: entry.date,
+    slot: slots.find((s) => s.id === slotId) ?? null,
+    before: next?.id ?? null,
+  }
+}
+
+// The local row's columns, to write it back unchanged.
+async function rowOf(db: Db, table: "meal_slot" | "meal_plan_entry", id: string) {
+  return db.getOptional<Record<string, unknown>>(`SELECT * FROM ${table} WHERE id = ?`, [id])
+}
+async function putBack(
+  db: Db,
+  table: "meal_slot" | "meal_plan_entry",
+  row: Record<string, unknown>,
+) {
+  const columns = Object.keys(row)
+  await db.execute(
+    `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+    Object.values(row),
+  )
+}
+
+// Deletes an entry. Resolves with a function that puts it back as it was, same
+// id and all, for Undo.
+export async function removePlanEntry(db: Db, id: string): Promise<() => Promise<void>> {
+  const row = await rowOf(db, "meal_plan_entry", id)
+  await deletePlanEntry(db, id)
+  return async () => {
+    if (row) await putBack(db, "meal_plan_entry", row)
+  }
+}
+
+// Deletes a slot. Resolves with a function that brings it back and returns its
+// entries to it (the server will have moved them to "Other"), for Undo.
+export async function removeSlot(db: Db, id: string): Promise<() => Promise<void>> {
+  const row = await rowOf(db, "meal_slot", id)
+  const entries = await db.getAll<{ id: string }>(
+    "SELECT id FROM meal_plan_entry WHERE slot_id = ?",
+    [id],
+  )
+  await deleteSlot(db, id)
+  return async () => {
+    if (!row) return
+    await putBack(db, "meal_slot", row)
+    const now = new Date().toISOString()
+    for (const entry of entries) {
+      await db.execute(
+        "UPDATE meal_plan_entry SET slot_id = ?, slot_name = ?, updated_at = ? WHERE id = ?",
+        [id, row.name, now, entry.id],
+      )
+    }
+  }
+}
