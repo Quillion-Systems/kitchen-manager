@@ -21,7 +21,8 @@ export type DialogProps = {
   radioOptions?: ReadonlyArray<DialogRadioOption>
   selectedRadio?: string
   onRadioChange?: (value: string) => void
-  cancelLabel?: string
+  // null leaves the Cancel button out, for a notice with one way out.
+  cancelLabel?: string | null
   onCancel?: () => void
   confirmLabel?: string
   onConfirm?: () => void
@@ -119,18 +120,20 @@ export function Dialog({
 
       {footerLayout === "touch" ? (
         <View style={[styles.touchFooter, touchRow && styles.footerRow]}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={handleCancel}
-            style={({ pressed }) => [
-              styles.touchButton,
-              styles.touchCancel,
-              touchRow && styles.flex1,
-              pressed && styles.touchCancelPressed,
-            ]}
-          >
-            <Text style={styles.touchCancelText}>{cancelLabel}</Text>
-          </Pressable>
+          {cancelLabel === null ? null : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleCancel}
+              style={({ pressed }) => [
+                styles.touchButton,
+                styles.touchCancel,
+                touchRow && styles.flex1,
+                pressed && styles.touchCancelPressed,
+              ]}
+            >
+              <Text style={styles.touchCancelText}>{cancelLabel}</Text>
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
             onPress={onConfirm}
@@ -155,9 +158,11 @@ export function Dialog({
       ) : (
         // column-reverse puts Confirm on top when stacked, matching web.
         <View style={[styles.pillFooter, pillRow && styles.pillFooterRow]}>
-          <Button variant="white" size="md" onPress={handleCancel}>
-            <Text style={styles.pillCancelText}>{cancelLabel}</Text>
-          </Button>
+          {cancelLabel === null ? null : (
+            <Button variant="white" size="md" onPress={handleCancel}>
+              <Text style={styles.pillCancelText}>{cancelLabel}</Text>
+            </Button>
+          )}
           <Pressable
             accessibilityRole="button"
             onPress={onConfirm}
