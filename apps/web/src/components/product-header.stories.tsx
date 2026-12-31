@@ -15,7 +15,7 @@ const meta: Meta<typeof ProductHeader> = {
     tags: full.tags,
     onEdit: fn(),
     onDelete: fn(),
-    className: "max-w-[640px]",
+    className: "max-w-[472px]",
   },
 }
 export default meta

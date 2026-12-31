@@ -14,7 +14,7 @@ const GROCERY_ITEMS = [
 ]
 
 const meta: Meta<typeof FormWizard> = {
-  title: "Primitives/FormWizard",
+  title: "Not used yet/FormWizard",
   component: FormWizard,
   args: {
     locations: STORAGE_ZONES,

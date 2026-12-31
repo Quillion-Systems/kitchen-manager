@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react"
 import { Button } from "./button"
 import { EmptyState } from "./empty-state"
+import { hasNutrition, NutritionFacts, type ProductNutrition, ShelfLife } from "./product-facts"
 import type { ProductFormSection } from "./product-form"
 import { ProductHeader } from "./product-header"
 import { ProductHistory, type ProductHistoryEvent } from "./product-history"
@@ -18,21 +19,24 @@ import {
   type StockSummaryProps,
 } from "./product-stock"
 import { type ProductUnitConversion, ProductUnits } from "./product-units"
-import { hasNutrition, NutritionFacts, type ProductViewData, ShelfLife } from "./product-view"
 import { Tabs } from "./tabs"
 
 // Everything the household knows about one product. Stock and its actions stay
 // on top; the rest sits in tabs. Presentational: the caller maps synced rows
 // onto `ProductDetailData` and handles the actions.
 //
-// Narrow (phones, and the detail column's own page on tablets): the lots are the
-// first tab, and related sections share one ("Meals", "Facts").
-// From `lg`, beside the product list: the lots sit in the stock panel and each
-// section has its own tab.
+// Purchases are the first tab, and related sections share one ("Meals", "Facts").
+// It's narrow at every width: a Drawer on desktop, a page of its own on phones.
 
-export type ProductDetailData = ProductViewData & {
+export type ProductDetailData = {
+  name: string
+  brand?: string | null
+  isNonFood?: boolean
   tags?: ReadonlyArray<string>
   imageUrl?: string | null
+  shelfLifeDays?: number | null
+  openedShelfLifeDays?: number | null
+  nutrition?: ProductNutrition | null
   stock: Pick<StockSummaryProps, "total" | "standardTotal" | "useFirst"> & {
     lots: ReadonlyArray<StockLot>
   }
@@ -62,8 +66,6 @@ export type ProductDetailProps = {
   lotSwipe?: LotSwipe
   // Changes one purchase: how much is left, where it is or its date.
   onEditLot?: (lot: StockLot) => void
-  // Forces one layout for Storybook previews; production follows the viewport.
-  layout?: "responsive" | "compact" | "wide"
   className?: string
 }
 
@@ -84,7 +86,6 @@ export function ProductDetail({
   onDelete,
   lotSwipe,
   onEditLot,
-  layout = "responsive",
   className,
 }: ProductDetailProps) {
   const { stock, history, isNonFood } = product
@@ -98,17 +99,6 @@ export function ProductDetail({
       swipe={lotSwipe}
     />
   )
-  const summary = {
-    total: stock.total,
-    standardTotal: stock.standardTotal,
-    useFirst: stock.useFirst,
-    lotCount: stock.lots.length,
-    hadStock: history.length > 0,
-    onUse,
-    onAdd: onAddStock,
-    onAddToList,
-    onList,
-  }
   const plan = <ProductMealPlan entries={product.mealPlan} onOpen={onOpenPlanEntry} />
   const recipes = (
     <ProductRecipes
@@ -139,7 +129,7 @@ export function ProductDetail({
     )
   const units = <ProductUnits conversions={product.conversions} />
 
-  const compactSections: Section[] = [
+  const sections: Section[] = [
     {
       value: "stock",
       label: "Stock",
@@ -176,27 +166,6 @@ export function ProductDetail({
       ),
     },
   ]
-  const wideSections: Section[] = [
-    ...(food
-      ? [
-          { value: "plan", label: "Meal plan", body: plan },
-          { value: "recipes", label: "Recipes", body: recipes },
-        ]
-      : []),
-    { value: "history", label: "History", body: log },
-    ...(food ? [{ value: "nutrition", label: "Nutrition", body: nutrition }] : []),
-    {
-      value: "life",
-      label: "Shelf life and measures",
-      body: (
-        <>
-          <Titled title="Shelf life">{shelfLife}</Titled>
-          <Titled title="How it's measured">{units}</Titled>
-        </>
-      ),
-    },
-  ]
-
   return (
     <article className={`flex min-w-0 flex-col gap-5 ${className ?? ""}`}>
       <ProductHeader
@@ -208,25 +177,24 @@ export function ProductDetail({
         showImage={showImage}
         onEdit={onEdit && (() => onEdit())}
         onDelete={onDelete}
-        compact={layout === "compact"}
       />
-      {layout === "wide" ? null : (
-        <div className={`flex flex-col gap-5 ${layout === "responsive" ? "lg:hidden" : ""}`}>
-          <StockSummary {...summary} />
-          <SectionTabs sections={compactSections} spread />
-        </div>
-      )}
-      {layout === "compact" ? null : (
-        <div className={`flex-col gap-5 ${layout === "responsive" ? "hidden lg:flex" : "flex"}`}>
-          <StockSummary {...summary}>{stock.lots.length ? lots : null}</StockSummary>
-          <SectionTabs sections={wideSections} />
-        </div>
-      )}
+      <StockSummary
+        total={stock.total}
+        standardTotal={stock.standardTotal}
+        useFirst={stock.useFirst}
+        lotCount={stock.lots.length}
+        hadStock={history.length > 0}
+        onUse={onUse}
+        onAdd={onAddStock}
+        onAddToList={onAddToList}
+        onList={onList}
+      />
+      <SectionTabs sections={sections} />
     </article>
   )
 }
 
-function SectionTabs({ sections, spread = false }: { sections: Section[]; spread?: boolean }) {
+function SectionTabs({ sections }: { sections: Section[] }) {
   const [value, setValue] = useState<string | null>(null)
   // Falls back to the first tab, also when the picked one goes away (a product
   // is marked non-food).
@@ -238,7 +206,7 @@ function SectionTabs({ sections, spread = false }: { sections: Section[]; spread
         options={sections}
         value={current.value}
         onValueChange={setValue}
-        className={spread ? "justify-between" : undefined}
+        className="justify-between"
       />
       <div role="tabpanel" aria-label={current.label} className="flex min-w-0 flex-col gap-5">
         {current.body}

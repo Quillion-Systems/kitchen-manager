@@ -10,7 +10,7 @@ const PROFILE: Profile = {
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 const meta: Meta<typeof ProfileSettings> = {
-  title: "Primitives/ProfileSettings",
+  title: "Not used yet/ProfileSettings",
   component: ProfileSettings,
   parameters: { layout: "padded" },
   args: {

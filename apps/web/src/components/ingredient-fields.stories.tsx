@@ -8,7 +8,7 @@ const INITIAL = [
 ]
 
 const meta: Meta<typeof IngredientFields> = {
-  title: "Primitives/IngredientFields",
+  title: "Not used yet/IngredientFields",
   component: IngredientFields,
   args: {
     defaultRows: INITIAL,

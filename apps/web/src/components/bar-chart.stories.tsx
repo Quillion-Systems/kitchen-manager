@@ -33,7 +33,7 @@ const KITCHEN_SERIES: BarChartSeries[] = [
 ]
 
 const meta: Meta<typeof BarChart> = {
-  title: "Primitives/BarChart",
+  title: "Not used yet/BarChart",
   component: BarChart,
   args: {
     series: KITCHEN_SERIES,

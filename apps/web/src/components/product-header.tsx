@@ -5,7 +5,8 @@ import { Badge } from "./badge"
 import { Dialog } from "./dialog"
 import { ProductImage } from "./product-image"
 
-// The top of a product page: brand, name and tags, with edit and delete in one menu. Long names step down a size and wrap, and extra tags fold behind
+// The top of a product page: brand, name and tags, with edit and delete in one
+// menu. Long names step down a size and wrap, and extra tags fold behind
 // "+4 more". Delete asks first, and says what happens to recipes and meal plans.
 
 export type ProductHeaderProps = {
@@ -18,8 +19,6 @@ export type ProductHeaderProps = {
   showImage?: boolean
   onEdit?: () => void
   onDelete?: () => void
-  // Keeps the picture small at every width, for a Drawer.
-  compact?: boolean
   className?: string
 }
 
@@ -35,7 +34,6 @@ export function ProductHeader({
   showImage = false,
   onEdit,
   onDelete,
-  compact = false,
   className,
 }: ProductHeaderProps) {
   const [allTags, setAllTags] = useState(false)
@@ -93,13 +91,7 @@ export function ProductHeader({
       className={`flex gap-3 ${inBar ? "flex-wrap items-center gap-y-4" : "items-start justify-between"} ${className ?? ""}`}
     >
       {showImage ? (
-        <ProductImage
-          size="lg"
-          src={imageUrl}
-          tags={tags}
-          isNonFood={isNonFood}
-          className={compact ? "size-16! rounded-2xl!" : "xl:mr-2"}
-        />
+        <ProductImage size="lg" src={imageUrl} tags={tags} isNonFood={isNonFood} />
       ) : null}
       <div className={`flex min-w-0 flex-1 flex-col ${inBar ? "gap-1" : "gap-2"}`}>
         {brand ? (

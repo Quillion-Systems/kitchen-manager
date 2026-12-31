@@ -11,16 +11,18 @@ const actions = {
   onOpenRecipe: fn(),
   onOpenPlanEntry: fn(),
   onEdit: fn(),
+  onEditLot: fn(),
+  onAddToList: fn(),
   onDelete: fn(),
 }
 
-// One product in each state it can be in. These use the wide layout; the
-// `Phone` stories below show the compact one.
+// One product in each state it can be in, the way Pantry shows it: as wide as
+// its Drawer on desktop, then as wide as a phone.
 const meta: Meta<typeof ProductDetail> = {
   title: "Layouts/ProductDetail",
   component: ProductDetail,
   parameters: { layout: "padded" },
-  args: { ...actions, layout: "wide", className: "max-w-[760px]" },
+  args: { ...actions, showImage: true, className: "max-w-[472px]" },
 }
 export default meta
 
@@ -28,24 +30,30 @@ type Story = StoryObj<typeof ProductDetail>
 
 export const Everything: Story = {
   args: { product: SAMPLE_PRODUCTS.full },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("tab", { name: "Recipes" }))
-    await expect(canvas.getByText("Stuffed peppers")).toBeVisible()
-    await userEvent.click(canvas.getByRole("tab", { name: "Nutrition" }))
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole("list", { name: "Lots" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Add to shopping list" }))
+    await expect(args.onAddToList).toHaveBeenCalledOnce()
+    await userEvent.click(canvas.getByRole("tab", { name: "Meals" }))
+    await expect(canvas.getByText("Homemade bolognese")).toBeVisible()
+    await userEvent.click(canvas.getByRole("tab", { name: "Facts" }))
     await expect(canvas.getByText("Calories")).toBeVisible()
-    await userEvent.click(canvas.getByRole("tab", { name: "Meal plan" }))
-    await expect(canvas.getByText("Sunday lasagne")).toBeVisible()
+    await expect(canvas.getByRole("list", { name: "Units and conversions" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("tab", { name: "Stock" }))
   },
 }
 
-export const WithImage: Story = { args: { product: SAMPLE_PRODUCTS.full, showImage: true } }
+export const OnYourList: Story = { args: { product: SAMPLE_PRODUCTS.full, onList: true } }
+
+// Pictures can be turned off in settings.
+export const NoImages: Story = { args: { product: SAMPLE_PRODUCTS.full, showImage: false } }
 
 export const NoStock: Story = { args: { product: SAMPLE_PRODUCTS.noStock } }
 
 export const NoNutrition: Story = {
   args: { product: SAMPLE_PRODUCTS.noNutrition },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("tab", { name: "Nutrition" }))
+    await userEvent.click(canvas.getByRole("tab", { name: "Facts" }))
     await userEvent.click(canvas.getByRole("button", { name: "Add nutrition" }))
     await expect(args.onEdit).toHaveBeenCalledOnce()
   },
@@ -55,7 +63,7 @@ export const NoNutrition: Story = {
 export const NonFood: Story = {
   args: { product: SAMPLE_PRODUCTS.nonFood },
   play: async ({ canvas }) => {
-    await expect(canvas.getAllByRole("tab")).toHaveLength(2)
+    await expect(canvas.getAllByRole("tab")).toHaveLength(3)
   },
 }
 
@@ -63,32 +71,13 @@ export const NameOnly: Story = { args: { product: SAMPLE_PRODUCTS.nameOnly } }
 
 export const LongNameManyTags: Story = { args: { product: SAMPLE_PRODUCTS.longName } }
 
-const phone = { layout: "compact", className: "max-w-[358px]" } as const
+const phone = { className: "max-w-[358px]" }
 
-export const PhoneWithImage: Story = {
-  args: { ...phone, product: SAMPLE_PRODUCTS.full, showImage: true },
-}
-
-export const Phone: Story = {
-  args: { ...phone, product: SAMPLE_PRODUCTS.full },
-  play: async ({ canvas, userEvent }) => {
-    await expect(canvas.getByRole("list", { name: "Lots" })).toBeVisible()
-    await userEvent.click(canvas.getByRole("tab", { name: "Meals" }))
-    await expect(canvas.getByText("Homemade bolognese")).toBeVisible()
-    await userEvent.click(canvas.getByRole("tab", { name: "Facts" }))
-    await expect(canvas.getByRole("list", { name: "Units and conversions" })).toBeVisible()
-    await userEvent.click(canvas.getByRole("tab", { name: "Stock" }))
-  },
-}
+export const Phone: Story = { args: { ...phone, product: SAMPLE_PRODUCTS.full } }
 
 export const PhoneNoStock: Story = { args: { ...phone, product: SAMPLE_PRODUCTS.noStock } }
 
-export const PhoneNonFood: Story = {
-  args: { ...phone, product: SAMPLE_PRODUCTS.nonFood },
-  play: async ({ canvas }) => {
-    await expect(canvas.queryByRole("tab", { name: "Meals" })).toBeNull()
-  },
-}
+export const PhoneNonFood: Story = { args: { ...phone, product: SAMPLE_PRODUCTS.nonFood } }
 
 export const PhoneNameOnly: Story = { args: { ...phone, product: SAMPLE_PRODUCTS.nameOnly } }
 

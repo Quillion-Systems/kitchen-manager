@@ -8,7 +8,7 @@ const TRAIL = [
 ]
 
 const meta: Meta<typeof Breadcrumbs> = {
-  title: "Primitives/Breadcrumbs",
+  title: "Not used yet/Breadcrumbs",
   component: Breadcrumbs,
   args: {
     items: TRAIL,

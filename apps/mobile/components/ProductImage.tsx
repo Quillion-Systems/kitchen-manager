@@ -13,8 +13,7 @@ import {
   Wheat,
 } from "lucide-react-native"
 import { useState } from "react"
-import { Image, StyleSheet, useWindowDimensions, View } from "react-native"
-import { WIDE_LAYOUT_WIDTH } from "./layout"
+import { Image, StyleSheet, View } from "react-native"
 
 // RN mirror of apps/web/src/components/product-image.tsx — a product's picture.
 // Without one, or when it fails to load, an icon for the product's tags takes
@@ -26,8 +25,7 @@ export type ProductImageProps = {
   // Picks the stand-in icon; the first tag with one wins.
   tags?: ReadonlyArray<string>
   isNonFood?: boolean
-  // "sm" for list rows, "lg" for the product page (smaller on phones), or its
-  // width.
+  // "sm" for list rows, "lg" for the product page, or its width.
   size?: "sm" | "lg" | number
 }
 
@@ -52,15 +50,12 @@ export function ProductImage({
 }: ProductImageProps) {
   // The address that failed, so a new `src` gets its own try.
   const [failed, setFailed] = useState<string | null>(null)
-  const wide = useWindowDimensions().width >= WIDE_LAYOUT_WIDTH
   const { box, radius, icon } =
     typeof size === "number"
       ? { box: size, radius: size / 4, icon: Math.round(size * 0.42) }
       : size === "sm"
         ? { box: 48, radius: 12, icon: 20 }
-        : wide
-          ? { box: 112, radius: 24, icon: 40 }
-          : { box: 64, radius: 16, icon: 28 }
+        : { box: 64, radius: 16, icon: 28 }
   const frame = { borderRadius: radius, height: box, width: box }
 
   if (src && src !== failed) {

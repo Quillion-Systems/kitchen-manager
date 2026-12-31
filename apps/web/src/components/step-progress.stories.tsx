@@ -6,7 +6,7 @@ import { EmptyStateCard, Skeleton, StepProgress } from "./step-progress"
 const IMPORT_STEP_NAMES = ["Clip recipe URL", "Match pantry items", "Save to cookbook"]
 
 const meta: Meta<typeof StepProgress> = {
-  title: "Primitives/StepProgress",
+  title: "Not used yet/StepProgress",
   component: StepProgress,
 }
 

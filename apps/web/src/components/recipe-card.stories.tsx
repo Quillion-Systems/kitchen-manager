@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { MediaRow, RecipeCard } from "./recipe-card"
 
 const meta: Meta<typeof RecipeCard> = {
-  title: "Primitives/RecipeCard",
+  title: "Not used yet/RecipeCard",
   component: RecipeCard,
   args: {
     eyebrow: "Dinner · Weeknight",

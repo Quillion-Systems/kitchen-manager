@@ -22,8 +22,6 @@ export type ProductHeaderProps = {
   showImage?: boolean
   onEdit?: () => void
   onDelete?: () => void
-  // Keeps the picture small at every width, for a Drawer.
-  compact?: boolean
   style?: ViewStyle
 }
 
@@ -39,7 +37,6 @@ export function ProductHeader({
   showImage = false,
   onEdit,
   onDelete,
-  compact = false,
   style,
 }: ProductHeaderProps) {
   const [allTags, setAllTags] = useState(false)
@@ -96,7 +93,7 @@ export function ProductHeader({
   return (
     <View style={[styles.header, inBar && styles.headerInBar, style]}>
       {showImage ? (
-        <ProductImage size={compact ? 64 : "lg"} src={imageUrl} tags={tags} isNonFood={isNonFood} />
+        <ProductImage size="lg" src={imageUrl} tags={tags} isNonFood={isNonFood} />
       ) : null}
       <View style={styles.text}>
         {brand ? <Text style={styles.brand}>{brand}</Text> : null}

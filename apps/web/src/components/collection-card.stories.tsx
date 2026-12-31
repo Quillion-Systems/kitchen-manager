@@ -24,7 +24,7 @@ const EXPIRING_ITEMS = [
 ]
 
 const meta: Meta<typeof CollectionCard> = {
-  title: "Primitives/CollectionCard",
+  title: "Not used yet/CollectionCard",
   component: CollectionCard,
 }
 

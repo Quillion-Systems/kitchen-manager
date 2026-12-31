@@ -3,7 +3,7 @@ import { useState } from "react"
 import { Pagination } from "./pagination"
 
 const meta: Meta<typeof Pagination> = {
-  title: "Primitives/Pagination",
+  title: "Not used yet/Pagination",
   component: Pagination,
 }
 

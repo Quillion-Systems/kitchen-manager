@@ -16,7 +16,6 @@ import {
   useRef,
   useState,
 } from "react"
-import { flushSync } from "react-dom"
 
 // How things move, in one place.
 //
@@ -33,19 +32,6 @@ const STAGGER = 0.04
 // Rows past this one start together, so a long list doesn't trickle in for seconds.
 const STAGGER_LIMIT = 12
 
-// Changes screen without replaying the entrance of lists that were already
-// there, then puts the page where `after` says.
-let returning = false
-export function swapScreen(update: () => void, after?: () => void) {
-  returning = true
-  try {
-    flushSync(update)
-  } finally {
-    returning = false
-  }
-  after?.()
-}
-
 /* ── Dialogs ─────────────────────────────────────────────────────── */
 
 // A panel's entrance: a short rise, or a fade with reduced motion.
@@ -54,12 +40,6 @@ export const PANEL_ENTER = {
   animate: { opacity: 1, y: 0, scale: 1 },
   transition: ENTER,
 } as const
-
-// Set while one dialog replaces another, so the dimmed background doesn't blink.
-let swapping = false
-export const setSwapping = (value: boolean) => {
-  swapping = value
-}
 
 // The dimmed background and the panel's exit, shared by Dialog and Sheet.
 //
@@ -107,20 +87,18 @@ export function ModalLayer({
       document.activeElement.blur()
     else onClose?.()
   }
-  const [enterDim] = useState(() => (swapping ? 1 : 0))
   return (
     <motion.div
       ref={layer}
       data-modal
       className={`fixed inset-0 z-50 flex ${className ?? ""}`}
       inert={!present}
-      variants={{ out: () => ({ opacity: 0, transition: swapping ? { duration: 0 } : EXIT }) }}
-      exit="out"
+      exit={{ opacity: 0, transition: EXIT }}
     >
       <motion.div
         aria-hidden="true"
         className="absolute inset-0 bg-foreground/55"
-        initial={{ opacity: enterDim }}
+        initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={ENTER}
       />
@@ -203,10 +181,10 @@ const ListContext = createContext<ListState | null>(null)
 // closes it, so the rest slide instead of jumping. `filter` is what narrows the
 // list (a search): when it changes, rows switch at once, so typing stays quick.
 export function MotionList({ children, filter = "" }: { children: ReactNode; filter?: string }) {
-  const first = useRef(!returning)
-  const still = useRef(returning)
+  const first = useRef(true)
+  const still = useRef(false)
   const last = useRef(filter)
-  still.current = returning || last.current !== filter
+  still.current = last.current !== filter
   useEffect(() => {
     first.current = false
     last.current = filter

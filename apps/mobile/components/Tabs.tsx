@@ -149,8 +149,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingHorizontal: 14,
   },
-  // Active tab hugs its label (with extra padding) instead of sharing space,
-  // same as DashboardShell's pill bar.
+  // Active tab hugs its label (with extra padding) instead of sharing space.
   darkTabActive: {
     backgroundColor: semantics.accent,
     flex: 0,
