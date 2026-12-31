@@ -1,10 +1,11 @@
 import {
+  type Added,
   AMOUNT_EVENTS_QUERY,
-  type AmountEvent,
-  type AmountLeft,
+  addStock,
+  type ConversionRowData,
   deleteInventory,
-  formatPrice,
-  freshnessLabel,
+  deleteProduct,
+  editLot,
   GRAPH_CONVERSIONS_QUERY,
   GRAPH_UNITS_QUERY,
   type GraphConversion,
@@ -12,585 +13,502 @@ import {
   HOUSEHOLD_QUERY,
   type HouseholdRow,
   INVENTORY_LIST_QUERY,
-  type InventoryForm,
   type InventoryListRow,
   LOCATIONS_QUERY,
   type LocationRow,
-  lastDetailsForProduct,
-  makeConverter,
+  logUse,
   markOpened,
-  matchesTags,
-  openedLabel,
-  saveInventory,
-  sortInventory,
+  NO_PLACE,
+  PANTRY_PRODUCTS_QUERY,
+  type PantryProductRow,
+  PRODUCT_CONVERSIONS_QUERY,
+  PRODUCT_HISTORY_QUERY,
+  PRODUCT_PLAN_QUERY,
+  PRODUCT_RECIPES_QUERY,
+  PRODUCTS_QUERY,
+  type ProductHistoryRow,
+  type ProductPlanRow,
+  type ProductRecipeRow,
+  type ProductRow,
+  pantryItems,
+  planDate,
+  removeEvent,
+  saveProductDraft,
   TAG_LINKS_QUERY,
+  TAGS_QUERY,
   type TagLinkRow,
+  type TagRow,
   tagsByItem,
-  tagsInUse,
-  toggleTag,
-  toInventoryForm,
-  UNITS_FOR_PRODUCT_QUERY,
-  uncountedLabel,
+  toProductDraft,
+  UNIT_WORDS_QUERY,
+  type UnitWord,
+  undoAddStock,
+  unitWordsFor,
   withAmountLeft,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
-import { createFileRoute, Link } from "@tanstack/react-router"
-import { type FormEvent, useEffect, useState } from "react"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { ArrowLeft, Check, Trash2 } from "lucide-react"
+import { AnimatePresence } from "motion/react"
+import { type ComponentProps, useState } from "react"
+import { ActionBar } from "#/components/action-slot"
 import { BarcodeScanDialog } from "#/components/barcode-scan-dialog"
-import { amountText, HistoryDialog, UseDialog } from "#/components/inventory-history"
-import { Page } from "#/components/page"
-import { ProductUnitsDialog } from "#/components/product-units-dialog"
-import { TagFilter } from "#/components/tags"
+import { Button } from "#/components/button"
+import { Dialog } from "#/components/dialog"
+import { Drawer } from "#/components/drawer"
+import {
+  AddStockForm,
+  EditItemForm,
+  EditLotForm,
+  type NewStock,
+  UseStockForm,
+} from "#/components/pantry-forms"
+import { addDaysTo, amountText, type PantryItem, type PantryLot } from "#/components/pantry-items"
+import { PantryView } from "#/components/pantry-view"
+import { ProductDetail } from "#/components/product-detail"
+import type { ProductDraft, ProductFormSection } from "#/components/product-form"
+import type { StockLot } from "#/components/product-stock"
+import { usePhone } from "#/components/swipe-row"
+import { Toast } from "#/components/toast"
+import { ToastArea } from "#/components/toast-area"
 import { useSession } from "#/lib/auth-client"
+import { productDetail } from "#/lib/pantry-detail"
 
-export const Route = createFileRoute("/_app/inventory")({ component: Inventory })
+// The Pantry: John's PantryView, ProductDetail and pantry forms, wired to the
+// local PowerSync database. Every product is one row, in stock or out.
+// ?item=<product id> opens that product (the meal plan links here).
+export const Route = createFileRoute("/_app/inventory")({
+  component: Pantry,
+  validateSearch: (search: Record<string, unknown>): { item?: string } =>
+    typeof search.item === "string" && search.item ? { item: search.item } : {},
+})
 
-function Inventory() {
-  const { data: session } = useSession()
-  // The app shell only renders pages once there's a session.
-  if (!session) return null
-  return (
-    <Page title="Inventory" width="max-w-5xl">
-      <InventoryList userId={session.user.id} />
-    </Page>
-  )
-}
+type Form =
+  | { kind: "add"; name: string; itemId?: string }
+  | { kind: "use"; id: string; lotId?: string }
+  | { kind: "lot"; id: string; lot: PantryLot }
+  | { kind: "item"; id: string; section?: ProductFormSection }
+type Message = { id: number; text: string; undo?: () => Promise<unknown> | void }
 
-type ProductRow = { id: string; name: string }
-type UnitRow = { id: string; abbreviation: string; category: string }
-type Db = ReturnType<typeof usePowerSync>
-
-const inputClass =
-  "w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-neutral-100 outline-none focus:border-sky-500"
-
-// What a row's dialogs need: the item, and its amount left.
-type Listed = { row: InventoryListRow; amount: AmountLeft }
-
-function InventoryList({ userId }: { userId: string }) {
+function Pantry() {
   const db = usePowerSync()
-  const [editing, setEditing] = useState<InventoryListRow | null>(null)
-  // Dialogs by item id, so they follow the item's live amount left.
-  const [using, setUsing] = useState<string | null>(null)
-  const [historyOf, setHistoryOf] = useState<string | null>(null)
-  const [conversionsFor, setConversionsFor] = useState<{ id: string; name: string } | null>(null)
-  const [showFinished, setShowFinished] = useState(false)
+  const navigate = useNavigate({ from: "/inventory" })
+  const phone = usePhone()
+  const { data: session } = useSession()
+  const today = planDate()
+  const openId = Route.useSearch().item ?? null
+  const setOpenId = (id: string | null) =>
+    navigate({ search: id ? { item: id } : {}, replace: true })
 
-  const { data: products } = usePowerSyncQuery<ProductRow>(
-    "SELECT id, name FROM product ORDER BY lower(name)",
-  )
+  const { data: products, isLoading } = usePowerSyncQuery<PantryProductRow>(PANTRY_PRODUCTS_QUERY)
+  const { data: productRows } = usePowerSyncQuery<ProductRow>(PRODUCTS_QUERY)
+  const { data: rows } = usePowerSyncQuery<InventoryListRow>(INVENTORY_LIST_QUERY)
+  const { data: events } = usePowerSyncQuery(AMOUNT_EVENTS_QUERY)
   const { data: graphUnits } = usePowerSyncQuery<GraphUnit>(GRAPH_UNITS_QUERY)
   const { data: graphConversions } = usePowerSyncQuery<GraphConversion>(GRAPH_CONVERSIONS_QUERY)
-  const { data: events } = usePowerSyncQuery<AmountEvent>(AMOUNT_EVENTS_QUERY)
-  const { data: locations } = usePowerSyncQuery<LocationRow>(LOCATIONS_QUERY)
-  const { data: households } = usePowerSyncQuery<HouseholdRow>(HOUSEHOLD_QUERY)
-  const currency = households[0]?.currency ?? null
-  const { data: unsorted, isLoading } = usePowerSyncQuery<InventoryListRow>(INVENTORY_LIST_QUERY)
-  const listed = withAmountLeft(sortInventory(unsorted), events, graphUnits, graphConversions)
-  // Filtering by the product's tags; forgotten when leaving the page.
   const { data: links } = usePowerSyncQuery<TagLinkRow>(TAG_LINKS_QUERY)
-  const [filter, setFilter] = useState<ReadonlySet<string>>(new Set())
-  const tagsOf = tagsByItem(links)
-  const filterTags = tagsInUse(
-    links,
-    listed.map((item) => item.row.product_id),
+  const { data: tags } = usePowerSyncQuery<TagRow>(TAGS_QUERY)
+  const { data: locations } = usePowerSyncQuery<LocationRow>(LOCATIONS_QUERY)
+  const { data: units } = usePowerSyncQuery<UnitWord>(UNIT_WORDS_QUERY)
+  const { data: households } = usePowerSyncQuery<HouseholdRow>(HOUSEHOLD_QUERY)
+
+  const withLeft = withAmountLeft(
+    rows,
+    events as Parameters<typeof withAmountLeft>[1],
+    graphUnits,
+    graphConversions,
   )
-  // A tag can go (deleted, merged) while it's picked; ignore it then.
-  const active = new Set([...filter].filter((id) => filterTags.some((t) => t.id === id)))
-  const matches = (item: Listed) => matchesTags(tagsOf.get(item.row.product_id), active)
-  // Used up: off the main list, history kept.
-  const unfinishedCount = listed.filter((item) => !item.amount.finished).length
-  const current = listed.filter((item) => !item.amount.finished && matches(item))
-  const finished = listed.filter((item) => item.amount.finished && matches(item))
+  const items: PantryItem[] = pantryItems(products, withLeft, tagsByItem(links))
+  const lotRows = new Map(withLeft.map(({ row, amount }) => [row.id, { row, left: amount.left }]))
+  const places = [...locations.map((l) => l.name), NO_PLACE]
+  const tagOptions = tags.map((t) => t.name)
 
-  const options = { locations, currency }
-  const converterFor = (productId: string) => makeConverter(graphUnits, graphConversions, productId)
-  const find = (id: string | null) => listed.find((item) => item.row.id === id)
-  const usingItem = find(using)
-  const historyItem = find(historyOf)
-  const addConversion = (row: InventoryListRow) =>
-    setConversionsFor({ id: row.product_id, name: row.product_name ?? "—" })
+  const [form, setForm] = useState<Form | null>(null)
+  const [message, setMessage] = useState<Message | null>(null)
+  const [scanning, setScanning] = useState(false)
+  const [deleting, setDeleting] = useState<PantryItem | null>(null)
+  const [listing, setListing] = useState(false)
+  const say = (text: string, undo?: Message["undo"]) => setMessage({ id: Date.now(), text, undo })
 
-  const renderRow = ({ row, amount }: Listed) => {
-    const opened = openedLabel(row)
-    const name = row.product_name ?? "row"
-    const warning = uncountedLabel(amount.uncounted)
-    return (
-      <li
-        key={row.id}
-        className="flex items-start justify-between gap-4 rounded-lg border border-neutral-800 bg-neutral-900 px-4 py-3"
-      >
-        <div className="flex-1 space-y-0.5">
-          <div className="text-neutral-100">
-            <span className="font-medium">{row.product_name ?? "—"}</span>
-            <span className="text-neutral-400"> · </span>
-            <span data-testid="row-amount">
-              {amount.finished
-                ? "Used up"
-                : amountText(amount.left, row, converterFor(row.product_id).inStandardUnit)}
-            </span>
-            {row.location_name ? (
-              <span className="ml-2 rounded border border-neutral-700 px-1.5 py-0.5 text-xs text-neutral-400">
-                {row.location_name}
-              </span>
-            ) : null}
-          </div>
-          <div className="text-xs text-neutral-400">
-            {[freshnessLabel(row), opened, row.price ? formatPrice(row.price, currency) : null]
-              .filter(Boolean)
-              .join(" · ")}
-          </div>
-          {warning ? (
-            <div className="text-xs text-amber-300">
-              {warning}{" "}
-              <button
-                type="button"
-                onClick={() => addConversion(row)}
-                className="text-sky-400 hover:underline"
-              >
-                Add a conversion
-              </button>
-            </div>
-          ) : null}
-          {row.notes ? <div className="text-xs text-neutral-500">{row.notes}</div> : null}
-        </div>
-        <span className="flex items-center gap-3 text-sm">
-          {amount.finished ? null : (
-            <button
-              type="button"
-              onClick={() => setUsing(row.id)}
-              aria-label={`Use ${name}`}
-              className="font-medium text-sky-400 transition hover:text-sky-300"
-            >
-              Use
-            </button>
-          )}
-          {opened || amount.finished ? null : (
-            <button
-              type="button"
-              onClick={() => markOpened(db, row.id)}
-              aria-label={`Mark ${name} opened`}
-              className="text-neutral-500 transition hover:text-sky-400"
-            >
-              Mark opened
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setHistoryOf(row.id)}
-            aria-label={`History of ${name}`}
-            className="text-neutral-500 transition hover:text-sky-400"
-          >
-            History
-          </button>
-          <button
-            type="button"
-            onClick={() => setEditing(row)}
-            aria-label={`Edit ${name}`}
-            className="text-neutral-500 transition hover:text-sky-400"
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            onClick={() => deleteInventory(db, row.id)}
-            aria-label={`Delete ${name}`}
-            title="Delete (for items added by mistake)"
-            className="text-neutral-600 transition hover:text-red-400"
-          >
-            ✕
-          </button>
-        </span>
-      </li>
+  const open = items.find((item) => item.id === openId)
+  const subject = form && "id" in form ? items.find((item) => item.id === form.id) : undefined
+  const unitId = (productId: string | null, word: string) =>
+    unitWordsFor(units, productId).find((u) => u.word === word)?.id ?? ""
+
+  async function add({ itemId, name, brand, tags, quantity, unit, place, expiresOn }: NewStock) {
+    const known = items.find((item) => item.id === itemId)
+    // A blank date means the usual shelf life, when the product has one.
+    const days = known?.shelfLifeDays
+    const result = await addStock(
+      db,
+      {
+        itemId,
+        name,
+        brand,
+        tags,
+        quantity,
+        unitId: unitId(itemId, unit),
+        place,
+        expiresOn: expiresOn ?? (days ? addDaysTo(today, days) : null),
+      },
+      session?.user.id ?? "",
+    )
+    if ("problem" in result) return say(result.problem)
+    setForm(null)
+    const where = place === NO_PLACE ? "" : ` to the ${place.toLowerCase()}`
+    say(`${name} added${where}`, () => undoAddStock(db, result as Added))
+  }
+
+  async function use(item: PantryItem, lot: PantryLot, quantity: number) {
+    const row = lotRows.get(lot.id)?.row
+    if (!row) return
+    const eventId = await logUse(db, row, quantity)
+    setForm(null)
+    const last = item.lots.length === 1 && quantity >= lot.quantity
+    say(
+      last
+        ? `That was the last of the ${item.name.toLowerCase()}`
+        : `Used ${amountText(quantity, lot.unit)} of ${item.name}`,
+      () => removeEvent(db, eventId),
     )
   }
 
-  return (
-    <section className="space-y-6">
-      <AddForm db={db} userId={userId} products={products} {...options} />
-
-      <TagFilter
-        tags={filterTags}
-        selected={active}
-        onToggle={(id) => setFilter(toggleTag(active, id))}
-        onClear={() => setFilter(new Set())}
-        shown={current.length}
-        total={unfinishedCount}
-      />
-
-      {isLoading ? (
-        <p className="text-sm text-neutral-500">Loading…</p>
-      ) : products.length === 0 ? (
-        <p className="text-sm text-neutral-500">
-          Add a{" "}
-          <Link to="/products" className="text-sky-400 hover:underline">
-            product
-          </Link>{" "}
-          first, then come back to log inventory for it.
-        </p>
-      ) : current.length === 0 ? (
-        <p className="text-sm text-neutral-500">
-          {active.size > 0
-            ? "Nothing with these tags."
-            : finished.length
-              ? "Everything's used up."
-              : "No inventory yet — add your first above."}
-        </p>
-      ) : (
-        <ul className="space-y-2">{current.map(renderRow)}</ul>
-      )}
-
-      {finished.length > 0 ? (
-        <div className="space-y-2">
-          <button
-            type="button"
-            onClick={() => setShowFinished((v) => !v)}
-            className="text-sm text-neutral-500 hover:text-neutral-300"
-          >
-            {showFinished ? "Hide" : "Show"} used up ({finished.length})
-          </button>
-          {showFinished ? (
-            <ul className="space-y-2 opacity-70">{finished.map(renderRow)}</ul>
-          ) : null}
-        </div>
-      ) : null}
-
-      {editing ? (
-        <EditModal db={db} row={editing} {...options} onClose={() => setEditing(null)} />
-      ) : null}
-      {usingItem ? (
-        <UseDialog
-          row={usingItem.row}
-          convert={converterFor(usingItem.row.product_id).convert}
-          onAddConversion={() => addConversion(usingItem.row)}
-          onClose={() => setUsing(null)}
-        />
-      ) : null}
-      {historyItem ? (
-        <HistoryDialog
-          row={historyItem.row}
-          amount={historyItem.amount}
-          currency={currency}
-          convert={converterFor(historyItem.row.product_id).convert}
-          inStandardUnit={converterFor(historyItem.row.product_id).inStandardUnit}
-          onAddConversion={() => addConversion(historyItem.row)}
-          onClose={() => setHistoryOf(null)}
-        />
-      ) : null}
-      {/* Last, so it stacks above the dialog that opened it. */}
-      {conversionsFor ? (
-        <ProductUnitsDialog product={conversionsFor} onClose={() => setConversionsFor(null)} />
-      ) : null}
-    </section>
-  )
-}
-
-type FieldOptions = { locations: LocationRow[]; currency: string | null }
-
-// Everything but the product picker, shared by the add form and the edit dialog.
-function InventoryFields({
-  idPrefix,
-  form,
-  onChange,
-  locations,
-  currency,
-}: FieldOptions & {
-  idPrefix: string
-  form: InventoryForm
-  onChange: (form: InventoryForm) => void
-}) {
-  const set = (patch: Partial<InventoryForm>) => onChange({ ...form, ...patch })
-  // The product's named units, then the standard ones.
-  const { data: units } = usePowerSyncQuery<UnitRow>(UNITS_FOR_PRODUCT_QUERY, [form.productId])
-
-  // After switching product, a named unit of the old one no longer applies.
-  useEffect(() => {
-    if (units.length > 0 && !units.some((u) => u.id === form.unitId)) {
-      const fallback = units.find((u) => u.category !== "product") ?? units[0]
-      if (fallback) onChange({ ...form, unitId: fallback.id })
-    }
-  }, [units, form, onChange])
-  return (
-    <>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Labeled label="Amount bought" htmlFor={`${idPrefix}-qty`}>
-          <input
-            id={`${idPrefix}-qty`}
-            inputMode="decimal"
-            value={form.qty}
-            onChange={(e) => set({ qty: e.target.value })}
-            placeholder="0"
-            className={inputClass}
-          />
-        </Labeled>
-        <Labeled label="Unit" htmlFor={`${idPrefix}-unit`}>
-          <select
-            id={`${idPrefix}-unit`}
-            value={form.unitId}
-            onChange={(e) => set({ unitId: e.target.value })}
-            className={inputClass}
-          >
-            {units.length === 0 ? <option value="">—</option> : null}
-            {units.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.category === "product" ? u.abbreviation : `${u.abbreviation} · ${u.category}`}
-              </option>
-            ))}
-          </select>
-        </Labeled>
-        <Labeled label="Location" htmlFor={`${idPrefix}-location`}>
-          <select
-            id={`${idPrefix}-location`}
-            value={form.locationId}
-            onChange={(e) => set({ locationId: e.target.value })}
-            className={inputClass}
-          >
-            <option value="">No location</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        </Labeled>
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Labeled label="Purchased" htmlFor={`${idPrefix}-purchased`}>
-          <input
-            id={`${idPrefix}-purchased`}
-            type="date"
-            required
-            value={form.purchasedAt}
-            onChange={(e) => set({ purchasedAt: e.target.value })}
-            className={inputClass}
-          />
-        </Labeled>
-        <Labeled label="Expires (printed date, optional)" htmlFor={`${idPrefix}-expires`}>
-          <input
-            id={`${idPrefix}-expires`}
-            type="date"
-            value={form.expiresAt}
-            onChange={(e) => set({ expiresAt: e.target.value })}
-            className={inputClass}
-          />
-        </Labeled>
-        <Labeled label={`Price${currency ? ` (${currency})` : ""}`} htmlFor={`${idPrefix}-price`}>
-          <input
-            id={`${idPrefix}-price`}
-            inputMode="decimal"
-            value={form.price}
-            onChange={(e) => set({ price: e.target.value })}
-            placeholder="(optional)"
-            className={inputClass}
-          />
-        </Labeled>
-      </div>
-      <label className="flex w-fit items-center gap-2 text-sm text-neutral-300">
-        <input
-          type="checkbox"
-          checked={form.opened}
-          onChange={(e) => set({ opened: e.target.checked })}
-          className="size-4 accent-sky-500"
-        />
-        Opened (starts the "once opened" clock — tick for produce)
-      </label>
-      <Labeled label="Notes" htmlFor={`${idPrefix}-notes`}>
-        <textarea
-          id={`${idPrefix}-notes`}
-          value={form.notes}
-          onChange={(e) => set({ notes: e.target.value })}
-          rows={2}
-          placeholder="(optional)"
-          className={inputClass}
-        />
-      </Labeled>
-    </>
-  )
-}
-
-function AddForm({
-  db,
-  userId,
-  products,
-  ...options
-}: FieldOptions & { db: Db; userId: string; products: ProductRow[] }) {
-  const [form, setForm] = useState(() => toInventoryForm())
-  const [error, setError] = useState<string | null>(null)
-  const [scannerOpen, setScannerOpen] = useState(false)
-
-  // Default to the first available product + unit the first time the picker
-  // has data, so a fresh user doesn't see an empty select.
-  useEffect(() => {
-    if (!form.productId && products[0]) chooseProduct(products[0].id)
-  })
-
-  // Picking a product prefills location and "opened" from the last time it was added.
-  function chooseProduct(productId: string) {
-    setForm((f) => ({ ...f, productId }))
-    void lastDetailsForProduct(db, productId).then((last) => {
-      setForm((f) =>
-        f.productId === productId
-          ? { ...f, locationId: last?.locationId ?? "", opened: last?.opened ?? false }
-          : f,
-      )
-    })
+  async function saveLot(item: PantryItem, lot: PantryLot) {
+    const found = lotRows.get(lot.id)
+    if (!found) return
+    const problem = await editLot(db, found.row, found.left, lot)
+    if (problem) return say(problem)
+    setForm(null)
+    say(`${item.name} updated`)
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    const problem = await saveInventory(db, form, { isNew: true, id: crypto.randomUUID(), userId })
-    setError(problem)
-    if (problem) return
-    // Keep product, unit, location and opened so logging several in a row is fast.
-    setForm((f) => ({
-      ...toInventoryForm(),
-      productId: f.productId,
-      unitId: f.unitId,
-      locationId: f.locationId,
-      opened: f.opened,
-    }))
+  async function removeLot(item: PantryItem, lot: PantryLot) {
+    await deleteInventory(db, lot.id)
+    say(`Deleted ${amountText(lot.quantity, lot.unit)} of ${item.name}`)
   }
 
+  async function removeItem(item: PantryItem) {
+    setDeleting(null)
+    if (openId === item.id) setOpenId(null)
+    await deleteProduct(db, item.id)
+    say(`${item.name} deleted`)
+  }
+
+  const close = () => setForm(null)
+  const lotOf = (item: PantryItem, { id }: StockLot) =>
+    item.lots.find((lot) => lot.id === id) as PantryLot
+
+  const detail = open ? (
+    <ItemDetail
+      key={open.id}
+      item={open}
+      product={productRows.find((p) => p.id === open.id)}
+      lots={new Map([...lotRows].map(([id, { row }]) => [id, row]))}
+      currency={households[0]?.currency ?? null}
+      today={today}
+      units={units}
+      onUse={() => setForm({ kind: "use", id: open.id })}
+      onAddStock={() => setForm({ kind: "add", name: open.name, itemId: open.id })}
+      onAddToList={() => setListing(true)}
+      onEdit={(section) => setForm({ kind: "item", id: open.id, section })}
+      onEditLot={(lot) => setForm({ kind: "lot", id: open.id, lot: lotOf(open, lot) })}
+      onMarkOpened={(lot) => markOpened(db, lot.id)}
+      // The product page asks first by itself.
+      onDelete={() => removeItem(open)}
+      onOpenRecipe={(recipe) =>
+        navigate({ to: "/recipes/$recipeId", params: { recipeId: recipe.id } })
+      }
+      onOpenPlanDay={(date) => navigate({ to: "/meal-plan", search: { date } })}
+      lotSwipe={(each) => {
+        const lot = lotOf(open, each)
+        return {
+          start: [
+            {
+              label: "Used up",
+              icon: Check,
+              tone: "go",
+              removes: true,
+              onSelect: () => use(open, lot, lot.quantity),
+            },
+          ],
+          end: [
+            {
+              label: "Delete",
+              icon: Trash2,
+              tone: "delete",
+              removes: true,
+              onSelect: () => removeLot(open, lot),
+            },
+          ],
+        }
+      }}
+    />
+  ) : null
+
+  const shared = { places, today, onClose: close }
   return (
     <>
-      <form
-        onSubmit={submit}
-        className="space-y-3 rounded-lg border border-neutral-800 bg-neutral-900 p-4"
-      >
-        <Labeled label="Product" htmlFor="add-product">
-          <div className="flex gap-2">
-            <select
-              id="add-product"
-              value={form.productId}
-              onChange={(e) => chooseProduct(e.target.value)}
-              className={inputClass}
-            >
-              {products.length === 0 ? <option value="">—</option> : null}
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setScannerOpen(true)}
-              aria-label="Scan a barcode"
-              title="Scan a barcode"
-              className="shrink-0 rounded-lg border border-neutral-700 px-3 text-neutral-300 transition hover:border-sky-500 hover:text-sky-400"
-            >
-              Scan
-            </button>
-          </div>
-        </Labeled>
-        <InventoryFields idPrefix="add" form={form} onChange={setForm} {...options} />
-        {error ? (
-          <p role="alert" className="text-sm text-red-400">
-            {error}
-          </p>
-        ) : null}
-        <button
-          type="submit"
-          disabled={!form.productId || !form.qty}
-          className="rounded-lg bg-sky-500 px-4 py-2 font-medium text-neutral-950 transition hover:bg-sky-400 disabled:opacity-50"
+      {/* On phones an item is a page of its own. The list stays mounted. */}
+      {phone && open ? (
+        <ActionBar
+          bar={(slot) => (
+            <div className="flex items-center justify-between gap-2 pb-5">
+              <Button variant="soft" size="sm" className="h-11" onClick={() => setOpenId(null)}>
+                <ArrowLeft aria-hidden="true" className="size-4" />
+                Pantry
+              </Button>
+              <div className="flex gap-2">{slot}</div>
+            </div>
+          )}
         >
-          Add inventory
-        </button>
-      </form>
-      {/* Scanner dialog renders as a sibling of the form — nesting <form>s
-          (ManualPanel has its own) is invalid HTML and would bubble submits. */}
-      {scannerOpen ? (
+          {detail}
+        </ActionBar>
+      ) : null}
+      <div hidden={phone && !!open}>
+        <PantryView
+          items={items}
+          today={today}
+          loading={isLoading}
+          selectedId={phone ? null : openId}
+          onOpen={(item) => setOpenId(item.id)}
+          onAdd={({ name, item }) => setForm({ kind: "add", name, itemId: item?.id })}
+          onScan={() => setScanning(true)}
+          onUse={(item) => setForm({ kind: "use", id: item.id })}
+          onAddToList={() => setListing(true)}
+          onEdit={(item) => setForm({ kind: "item", id: item.id })}
+          onDelete={(item) => setDeleting(item)}
+        />
+      </div>
+      <Drawer open={!phone && !!open} label={open?.name ?? ""} onClose={() => setOpenId(null)}>
+        {detail}
+      </Drawer>
+
+      <AnimatePresence>
+        {form?.kind === "add" ? (
+          <AddStockForm
+            key="add"
+            {...shared}
+            items={items}
+            name={form.name}
+            itemId={form.itemId}
+            tagOptions={tagOptions}
+            unitsFor={(itemId) => unitWordsFor(units, itemId).map((u) => u.word)}
+            onAdd={add}
+          />
+        ) : null}
+        {form?.kind === "use" && subject ? (
+          <UseStockForm
+            key="use"
+            {...shared}
+            item={subject}
+            lotId={form.lotId}
+            onUse={(lot, quantity) => use(subject, lot, quantity)}
+          />
+        ) : null}
+        {form?.kind === "lot" && subject ? (
+          <EditLotForm
+            key="lot"
+            {...shared}
+            item={subject}
+            lot={form.lot}
+            onEditItem={() => setForm({ kind: "item", id: subject.id })}
+            onSave={(lot) =>
+              lot.quantity === 0 ? use(subject, form.lot, form.lot.quantity) : saveLot(subject, lot)
+            }
+          />
+        ) : null}
+        {form?.kind === "item" && subject ? (
+          <EditItem
+            key="item"
+            item={subject}
+            items={items}
+            product={productRows.find((p) => p.id === subject.id)}
+            brand={products.find((p) => p.id === subject.id)?.brand_name ?? null}
+            units={units}
+            tagOptions={tagOptions}
+            section={form.section}
+            onClose={close}
+            onSaved={(name) => {
+              close()
+              say(`${name} updated`)
+            }}
+            onProblem={say}
+          />
+        ) : null}
+      </AnimatePresence>
+
+      {scanning ? (
         <BarcodeScanDialog
           onResolve={(product) => {
-            chooseProduct(product.id)
-            setScannerOpen(false)
+            setScanning(false)
+            setForm({ kind: "add", name: product.name, itemId: product.id })
           }}
-          onClose={() => setScannerOpen(false)}
+          onClose={() => setScanning(false)}
         />
       ) : null}
+
+      <Dialog
+        open={!!deleting}
+        mode="modal"
+        title={`Delete ${deleting?.name ?? ""}?`}
+        description="Its stock and history go too. Recipes and meal plans that use it keep its name."
+        confirmLabel="Delete"
+        confirmTone="destructive"
+        onConfirm={() => deleting && removeItem(deleting)}
+        onCancel={() => setDeleting(null)}
+        onClose={() => setDeleting(null)}
+      />
+      <Dialog
+        open={listing}
+        mode="modal"
+        title="Shopping list isn't ready yet"
+        description="Adding to a shopping list is coming. For now, this button is a reminder that it's on the way."
+        confirmLabel="Got it"
+        cancelLabel={null}
+        onConfirm={() => setListing(false)}
+        onClose={() => setListing(false)}
+      />
+
+      <ToastArea>
+        {message ? (
+          <Toast
+            key={message.id}
+            icon="✱"
+            message={message.text}
+            duration={5000}
+            onDismiss={() => setMessage((now) => (now === message ? null : now))}
+            action={
+              message.undo
+                ? {
+                    label: "Undo",
+                    onPress: () => {
+                      message.undo?.()
+                      setMessage(null)
+                    },
+                  }
+                : undefined
+            }
+          />
+        ) : null}
+      </ToastArea>
     </>
   )
 }
 
-function EditModal({
-  db,
-  row,
-  onClose,
-  ...options
-}: FieldOptions & { db: Db; row: InventoryListRow; onClose: () => void }) {
-  const [form, setForm] = useState(() => toInventoryForm(row))
-  const [error, setError] = useState<string | null>(null)
-
-  async function save(event: FormEvent) {
-    event.preventDefault()
-    const problem = await saveInventory(db, form, {
-      isNew: false,
-      id: row.id,
-      previousOpenedAt: row.opened_at,
-      previousLocationId: row.location_id,
-    })
-    setError(problem)
-    if (!problem) onClose()
-  }
-
+// One product's page. Queries what only it needs.
+function ItemDetail({
+  item,
+  product,
+  lots,
+  currency,
+  today,
+  units,
+  onOpenPlanDay,
+  ...actions
+}: {
+  item: PantryItem
+  product: ProductRow | undefined
+  lots: Map<string, InventoryListRow>
+  currency: string | null
+  today: string
+  units: UnitWord[]
+  onOpenPlanDay: (date: string) => void
+} & Pick<
+  ComponentProps<typeof ProductDetail>,
+  | "onUse"
+  | "onAddStock"
+  | "onAddToList"
+  | "onEdit"
+  | "onEditLot"
+  | "onMarkOpened"
+  | "onDelete"
+  | "onOpenRecipe"
+  | "lotSwipe"
+>) {
+  const { data: history } = usePowerSyncQuery<ProductHistoryRow>(PRODUCT_HISTORY_QUERY, [item.id])
+  const { data: recipes } = usePowerSyncQuery<ProductRecipeRow>(PRODUCT_RECIPES_QUERY, [item.id])
+  const { data: plan } = usePowerSyncQuery<ProductPlanRow>(PRODUCT_PLAN_QUERY, [item.id, today])
+  const { data: conversions } = usePowerSyncQuery<ConversionRowData>(PRODUCT_CONVERSIONS_QUERY, [
+    item.id,
+  ])
+  const unitName = units.find((u) => u.id === product?.nutrition_unit_id)?.word
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Edit inventory"
-      // Only a press that starts on the backdrop closes — not a text selection
-      // dragged out of an input.
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
+    <ProductDetail
+      showImage
+      layout="compact"
+      product={productDetail({
+        item,
+        product,
+        lots,
+        currency,
+        today,
+        unitName,
+        history,
+        recipes,
+        plan,
+        conversions,
+      })}
+      onOpenPlanEntry={(entry) => {
+        const date = plan.find((e) => e.id === entry.id)?.date
+        if (date) onOpenPlanDay(date)
       }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose()
-      }}
-    >
-      <form
-        onSubmit={save}
-        className="max-h-full w-full max-w-xl space-y-3 overflow-y-auto rounded-lg border border-neutral-700 bg-neutral-900 p-6"
-      >
-        <h2 className="text-lg font-semibold">Edit {row.product_name ?? "—"}</h2>
-        <InventoryFields idPrefix="edit" form={form} onChange={setForm} {...options} />
-        {error ? (
-          <p role="alert" className="text-sm text-red-400">
-            {error}
-          </p>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-neutral-700 px-4 py-2 text-sm text-neutral-300 hover:border-neutral-500"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="rounded-lg bg-sky-500 px-4 py-2 font-medium text-neutral-950 transition hover:bg-sky-400"
-          >
-            Save
-          </button>
-        </div>
-      </form>
-    </div>
+      {...actions}
+    />
   )
 }
 
-function Labeled({
-  label,
-  htmlFor,
-  children,
+// The edit form, with the product's units loaded.
+function EditItem({
+  item,
+  items,
+  product,
+  brand,
+  units,
+  tagOptions,
+  section,
+  onClose,
+  onSaved,
+  onProblem,
 }: {
-  label: string
-  htmlFor: string
-  children: React.ReactNode
+  item: PantryItem
+  items: PantryItem[]
+  product: ProductRow | undefined
+  brand: string | null
+  units: UnitWord[]
+  tagOptions: string[]
+  section?: ProductFormSection
+  onClose: () => void
+  onSaved: (name: string) => void
+  onProblem: (problem: string) => void
 }) {
+  const db = usePowerSync()
+  const { data: conversions, isLoading } = usePowerSyncQuery<ConversionRowData>(
+    PRODUCT_CONVERSIONS_QUERY,
+    [item.id],
+  )
+  if (isLoading) return null
+  const unitName = units.find((u) => u.id === product?.nutrition_unit_id)?.word
   return (
-    <label htmlFor={htmlFor} className="flex flex-col gap-1 text-xs text-neutral-400">
-      {label}
-      {children}
-    </label>
+    <EditItemForm
+      item={item}
+      items={items}
+      draft={
+        toProductDraft(
+          { name: item.name, brand_name: brand },
+          product,
+          [...item.tags],
+          conversions,
+          unitName,
+        ) as ProductDraft
+      }
+      tagOptions={tagOptions}
+      section={section}
+      onClose={onClose}
+      onSave={async (draft) => {
+        const problem = await saveProductDraft(db, item.id, product, draft, conversions, units)
+        if (problem) onProblem(problem)
+        else onSaved(draft.name)
+      }}
+    />
   )
 }
