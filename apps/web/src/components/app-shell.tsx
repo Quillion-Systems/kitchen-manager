@@ -2,6 +2,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { CalendarDays, ChefHat, House, Package, Refrigerator } from "lucide-react"
 import type { ReactNode } from "react"
 import { AppNav, type AppNavItem } from "#/components/app-nav"
+import { Tooltips } from "#/components/tooltips"
 import { signOut } from "#/lib/auth-client"
 
 // Main destinations in the signed-in app nav. `to` is the route each opens.
@@ -29,6 +30,12 @@ export function navKeyFor(pathname: string): string {
   }
   return best?.key ?? ""
 }
+
+// Pages already in the new design, which brings its own light colours. The
+// rest keep the old dark panel until they're redesigned.
+const REDESIGNED = ["/meal-plan"]
+const isRedesigned = (pathname: string) =>
+  REDESIGNED.some((to) => pathname === to || pathname.startsWith(`${to}/`))
 
 export type ShellUser = { email: string; name?: string | null; role?: string | null }
 
@@ -63,9 +70,12 @@ export function AppShell({ user, children }: { user: ShellUser; children: ReactN
           : []
       }
     >
-      {/* Pages keep their dark styling until each is redesigned; only the
-          nav uses the design system so far. */}
-      <div className="min-h-full rounded-3xl bg-neutral-950 text-neutral-100">{children}</div>
+      {isRedesigned(pathname) ? (
+        children
+      ) : (
+        <div className="min-h-full rounded-3xl bg-neutral-950 text-neutral-100">{children}</div>
+      )}
+      <Tooltips />
     </AppNav>
   )
 }

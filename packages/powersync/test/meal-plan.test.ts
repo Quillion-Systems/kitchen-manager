@@ -7,6 +7,7 @@ import {
   type MealSlotRow,
   mainEntry,
   nextEmptySlot,
+  type PlanEntryRow,
   placePlanEntry,
   placeSlot,
   planDate,
@@ -14,8 +15,11 @@ import {
   planEntryDetail,
   planEntryProblem,
   putBefore,
+  removePlanEntry,
+  removeSlot,
   slotFor,
   slotNameProblem,
+  spotOf,
   weekDates,
   weekStart,
   withEntryAt,
@@ -230,5 +234,61 @@ describe("moving by drag and drop", () => {
       ["b", 1],
       ["d", 2],
     ])
+  })
+})
+
+describe("undo", () => {
+  const row = (id: string, date: string, slot_id: string | null, position: number) =>
+    ({ id, date, slot_id, slot_name: null, owner_id: null, position }) as PlanEntryRow
+
+  it("knows where an entry was, to move it back", () => {
+    const shown = [
+      row("oats", "2026-12-30", "b", 0),
+      row("soup", "2026-12-30", "d", 0),
+      row("bread", "2026-12-30", "d", 1),
+      row("pie", "2026-12-31", "d", 0),
+    ]
+    expect(spotOf(shown[1] as PlanEntryRow, shown, slots)).toEqual({
+      date: "2026-12-30",
+      slot: slots[1],
+      before: "bread",
+    })
+    expect(spotOf(shown[2] as PlanEntryRow, shown, slots).before).toBeNull()
+  })
+
+  function fakeDb(
+    rows: Record<string, Record<string, unknown>>,
+    slotEntries: { id: string }[] = [],
+  ) {
+    const execute = vi.fn(async (_sql: string, _values?: unknown[]) => ({}))
+    const db = {
+      execute,
+      getOptional: async (_sql: string, [id]: string[]) => rows[id] ?? null,
+      getAll: async () => slotEntries,
+    } as unknown as Parameters<typeof removePlanEntry>[0]
+    return { db, execute }
+  }
+
+  it("puts a removed entry back exactly as it was", async () => {
+    const saved = { id: "soup", date: "2026-12-30", name: "Soup", position: 2 }
+    const { db, execute } = fakeDb({ soup: saved })
+    const undo = await removePlanEntry(db, "soup")
+    expect(execute.mock.calls[0]?.[0]).toContain("DELETE FROM meal_plan_entry")
+    await undo()
+    expect(execute.mock.calls[1]).toEqual([
+      "INSERT INTO meal_plan_entry (id, date, name, position) VALUES (?, ?, ?, ?)",
+      ["soup", "2026-12-30", "Soup", 2],
+    ])
+  })
+
+  it("brings a removed slot back with its entries", async () => {
+    const { db, execute } = fakeDb({ d: { id: "d", name: "Dinner", position: 1 } }, [
+      { id: "soup" },
+    ])
+    const undo = await removeSlot(db, "d")
+    await undo()
+    expect(execute.mock.calls[1]?.[0]).toContain("INSERT INTO meal_slot")
+    expect(execute.mock.calls[2]?.[1]?.slice(0, 2)).toEqual(["d", "Dinner"])
+    expect(execute.mock.calls[2]?.[1]?.[3]).toBe("soup")
   })
 })
