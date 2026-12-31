@@ -26,7 +26,8 @@ export function RemovableChip({
         type="button"
         aria-label={removeLabel ?? `Remove ${children}`}
         onClick={onRemove}
-        className="grid size-[22px] place-items-center rounded-full bg-forest-700 text-background outline-none transition-colors hover:bg-forest-600 focus-visible:ring-3 focus-visible:ring-accent"
+        // Tappable a little past its edge, since it's small.
+        className="relative grid size-[22px] place-items-center rounded-full after:absolute after:-inset-[5px] bg-forest-700 text-background outline-none transition-colors hover:bg-forest-600 focus-visible:ring-3 focus-visible:ring-accent"
       >
         <X className="size-3.5" strokeWidth={2.5} />
       </button>

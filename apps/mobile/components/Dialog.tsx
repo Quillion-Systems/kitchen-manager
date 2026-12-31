@@ -1,18 +1,11 @@
 import { fontSizes, mobileFonts, primitives, semantics } from "@kitchen-manager/design-tokens"
 import { X } from "lucide-react-native"
 import type { ReactNode } from "react"
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native"
+import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native"
 import { Button } from "./Button"
 import { IconButton, iconButtonIconColor } from "./IconButton"
+import { ModalLayer } from "./ModalLayer"
+import { isCalm, Presence } from "./motion"
 
 export type DialogRadioOption = {
   value: string
@@ -34,7 +27,7 @@ export type DialogProps = {
   onConfirm?: () => void
   confirmTone?: "primary" | "destructive"
   // "inline" renders the dialog card directly in layout; "modal" renders it in
-  // an RN Modal over a dimmed backdrop.
+  // an RN Modal over a dimmed backdrop, which closes it when pressed.
   mode?: "inline" | "modal"
   // "pill" uses standard rounded-full footer buttons; "touch" uses 56px tiles.
   footerLayout?: "pill" | "touch"
@@ -194,14 +187,32 @@ export function Dialog({
     return (
       // Android back maps to onClose, like Escape on web. The backdrop itself
       // doesn't dismiss — web doesn't either, since these confirm actions.
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => onClose?.()}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          style={styles.backdrop}
-        >
-          <View style={styles.modalFrame}>{card}</View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <Presence>
+        {open ? (
+          <ModalLayer key="dialog" onClose={onClose} style={styles.backdrop}>
+            {(at) => (
+              <Animated.View
+                style={[
+                  styles.modalFrame,
+                  {
+                    opacity: at,
+                    transform: [
+                      {
+                        translateY: at.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [isCalm() ? 0 : 12, 0],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                {card}
+              </Animated.View>
+            )}
+          </ModalLayer>
+        ) : null}
+      </Presence>
     )
   }
 
@@ -211,8 +222,6 @@ export function Dialog({
 const styles = StyleSheet.create({
   backdrop: {
     alignItems: "center",
-    backgroundColor: "rgba(19,36,26,0.55)",
-    flex: 1,
     justifyContent: "center",
     padding: 16,
   },

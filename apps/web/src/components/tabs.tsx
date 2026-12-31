@@ -1,3 +1,6 @@
+import { useRef } from "react"
+import { Slider, useSlot } from "./motion"
+
 export type TabOption = {
   value: string
   label: string
@@ -18,6 +21,9 @@ export function Tabs({
   variant = "underline",
   className,
 }: TabsProps) {
+  const listRef = useRef<HTMLDivElement>(null)
+  const slot = useSlot(listRef, value)
+
   if (variant === "mobile-dark") {
     return (
       <div
@@ -83,8 +89,13 @@ export function Tabs({
   return (
     <div
       role="tablist"
-      className={`flex w-full gap-6 overflow-x-auto border-b-[1.5px] border-border sm:gap-7 ${className ?? ""}`}
+      ref={listRef}
+      className={`relative flex w-full gap-6 overflow-x-auto border-b-[1.5px] border-border sm:gap-7 ${className ?? ""}`}
     >
+      <Slider
+        slot={slot ? { ...slot, y: slot.y + slot.height - 3, height: 3 } : null}
+        className="bg-primary"
+      />
       {options.map((option) => {
         const active = option.value === value
         return (
@@ -93,11 +104,10 @@ export function Tabs({
             type="button"
             role="tab"
             aria-selected={active}
+            data-on={active}
             onClick={() => onValueChange(option.value)}
-            className={`-mb-[1.5px] h-11 shrink-0 border-b-[3px] text-base font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-accent ${
-              active
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-primary"
+            className={`relative -mb-[1.5px] h-11 shrink-0 text-base font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-accent ${
+              active ? "text-primary" : "text-muted-foreground hover:text-primary"
             }`}
           >
             {option.label}

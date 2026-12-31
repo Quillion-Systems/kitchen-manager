@@ -1,7 +1,8 @@
 import { fontSizes, mobileFonts, primitives, semantics } from "@kitchen-manager/design-tokens"
 import { Check, ChevronDown } from "lucide-react-native"
 import { useState } from "react"
-import { Modal, Pressable, ScrollView, StyleSheet, Text } from "react-native"
+import { Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native"
+import { ChoicePanel } from "./Pane"
 
 export type SelectOption<T extends string = string> = {
   value: T
@@ -16,6 +17,10 @@ export type SelectProps<T extends string = string> = {
   options: SelectOption<T>[]
   placeholder?: string
   disabled?: boolean
+  // Heads the list of options.
+  title?: string
+  accessibilityLabel?: string
+  style?: ViewStyle
   testID?: string
 }
 
@@ -25,6 +30,9 @@ export function Select<T extends string = string>({
   options,
   placeholder = "Select…",
   disabled,
+  title = "Choose one",
+  accessibilityLabel,
+  style,
   testID,
 }: SelectProps<T>) {
   const [open, setOpen] = useState(false)
@@ -38,67 +46,61 @@ export function Select<T extends string = string>({
         disabled={disabled}
         accessibilityRole="button"
         accessibilityState={{ disabled: !!disabled, expanded: open }}
-        style={({ pressed }) => [styles.trigger, pressed && !disabled && styles.triggerPressed]}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityValue={{ text: selected?.label ?? placeholder }}
+        style={({ pressed }) => [
+          styles.trigger,
+          style,
+          pressed && !disabled && styles.triggerPressed,
+        ]}
       >
-        <Text style={[styles.triggerLabel, !selected && styles.triggerPlaceholder]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.triggerLabel, !selected && styles.triggerPlaceholder]}
+        >
           {selected ? selected.label : placeholder}
         </Text>
         <ChevronDown size={16} color={semantics.foreground} strokeWidth={2} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        {/* Dismiss on backdrop press; the sheet itself swallows presses so
-            tapping an option doesn't also fire the backdrop. */}
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
-          <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-            <ScrollView contentContainerStyle={styles.sheetInner}>
-              {options.map((option) => {
-                const isSelected = option.value === value
-                return (
-                  <Pressable
-                    key={option.value}
-                    disabled={option.disabled}
-                    onPress={() => {
-                      onValueChange(option.value)
-                      setOpen(false)
-                    }}
-                    style={({ pressed }) => [
-                      styles.option,
-                      isSelected && styles.optionSelected,
-                      option.disabled && styles.optionDisabled,
-                      pressed && !option.disabled && styles.optionPressed,
-                    ]}
-                  >
-                    <Text
-                      style={[styles.optionLabel, option.disabled && styles.optionLabelDisabled]}
-                    >
-                      {option.label}
-                    </Text>
-                    {isSelected ? (
-                      <Check size={16} color={semantics.primary} strokeWidth={2.5} />
-                    ) : option.note ? (
-                      <Text style={styles.optionNote}>{option.note}</Text>
-                    ) : null}
-                  </Pressable>
-                )
-              })}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {/* A sheet of its own, or a step of the sheet this is in. */}
+      <ChoicePanel open={open} title={title} onClose={() => setOpen(false)}>
+        <View style={styles.options}>
+          {options.map((option) => {
+            const isSelected = option.value === value
+            return (
+              <Pressable
+                key={option.value}
+                disabled={option.disabled}
+                onPress={() => {
+                  onValueChange(option.value)
+                  setOpen(false)
+                }}
+                style={({ pressed }) => [
+                  styles.option,
+                  isSelected && styles.optionSelected,
+                  option.disabled && styles.optionDisabled,
+                  pressed && !option.disabled && styles.optionPressed,
+                ]}
+              >
+                <Text style={[styles.optionLabel, option.disabled && styles.optionLabelDisabled]}>
+                  {option.label}
+                </Text>
+                {isSelected ? (
+                  <Check size={16} color={semantics.primary} strokeWidth={2.5} />
+                ) : option.note ? (
+                  <Text style={styles.optionNote}>{option.note}</Text>
+                ) : null}
+              </Pressable>
+            )
+          })}
+        </View>
+      </ChoicePanel>
     </>
   )
 }
 
 const styles = StyleSheet.create({
-  // Modal: translucent backdrop + bottom-anchored sheet. Follows iOS
-  // ActionSheet / Android bottom-sheet convention rather than cloning the
-  // web absolute-positioned dropdown.
-  backdrop: {
-    backgroundColor: "rgba(19,36,26,0.45)",
-    flex: 1,
-    justifyContent: "flex-end",
-  },
   option: {
     alignItems: "center",
     borderRadius: 14,
@@ -121,16 +123,7 @@ const styles = StyleSheet.create({
   },
   optionPressed: { backgroundColor: primitives.cream[100] },
   optionSelected: { backgroundColor: semantics.soft },
-  sheet: {
-    backgroundColor: semantics.inputBackground,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    maxHeight: "70%",
-    paddingBottom: 24,
-    paddingHorizontal: 12,
-    paddingTop: 12,
-  },
-  sheetInner: { gap: 2 },
+  options: { gap: 2, marginHorizontal: -8 },
   trigger: {
     alignItems: "center",
     backgroundColor: semantics.inputBackground,
@@ -138,12 +131,14 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1.5,
     flexDirection: "row",
+    gap: 8,
     height: 52,
     justifyContent: "space-between",
     paddingHorizontal: 16,
   },
   triggerLabel: {
     color: semantics.foreground,
+    flexShrink: 1,
     fontFamily: mobileFonts.sansRegular,
     fontSize: fontSizes.base,
   },

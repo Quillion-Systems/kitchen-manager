@@ -1,15 +1,24 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import {
   addDays,
   dayGroups,
   emptyPlanEntryForm,
+  isGone,
   type MealSlotRow,
+  mainEntry,
+  nextEmptySlot,
+  placePlanEntry,
+  placeSlot,
   planDate,
+  planDateLabel,
+  planEntryDetail,
   planEntryProblem,
+  putBefore,
   slotFor,
   slotNameProblem,
   weekDates,
   weekStart,
+  withEntryAt,
 } from "../src/meal-plan"
 
 const slots: MealSlotRow[] = [
@@ -105,5 +114,121 @@ describe("validation", () => {
     const product = { ...emptyPlanEntryForm("product"), productId: "p" }
     expect(planEntryProblem({ ...product, amount: "1/2" })).toBeNull()
     expect(planEntryProblem({ ...product, amount: "lots" })).toMatch(/Amount/)
+  })
+})
+
+describe("showing a day", () => {
+  it("suggests the first empty slot", () => {
+    expect(nextEmptySlot(dayGroups([entry("Oats", "b")], slots))?.id).toBe("d")
+    expect(nextEmptySlot(dayGroups([entry("Oats", "b"), entry("Soup", "d")], slots))).toBeNull()
+    expect(nextEmptySlot(dayGroups([], []))).toBeNull()
+  })
+
+  it("leads with dinner, then whatever comes first", () => {
+    const oats = entry("Oats", "b")
+    const soup = entry("Soup", "d")
+    expect(mainEntry(dayGroups([oats, soup], slots))).toBe(soup)
+    expect(mainEntry(dayGroups([oats], slots))).toBe(oats)
+    expect(mainEntry(dayGroups([], slots))).toBeNull()
+  })
+
+  it("labels the calendar date, whatever the time zone", () => {
+    expect(planDateLabel("2026-12-30", "number")).toContain("30")
+  })
+})
+
+describe("planEntryDetail", () => {
+  const none = { recipe_id: null, product_id: null, servings: null, amount: null, unit_label: null }
+
+  it("shows servings and amounts", () => {
+    const recipe = { ...none, kind: "recipe" as const, recipe_id: "r" }
+    expect(planEntryDetail({ ...recipe, servings: 1 })).toBe("1 serving")
+    expect(planEntryDetail({ ...recipe, servings: 4 })).toBe("4 servings")
+    expect(planEntryDetail(recipe)).toBeNull()
+    const product = { ...none, kind: "product" as const, product_id: "p" }
+    expect(planEntryDetail({ ...product, amount: 0.5, unit_label: "cup" })).toBe("0.5 cup")
+    expect(planEntryDetail({ ...product, amount: 2 })).toBe("2")
+    expect(planEntryDetail(product)).toBeNull()
+  })
+
+  it("says when the recipe or product is gone", () => {
+    const gone = { ...none, kind: "note" as const, recipe_id: "r", servings: 4 }
+    expect(isGone(gone)).toBe(true)
+    expect(planEntryDetail(gone)).toBe("No longer in your recipes")
+    expect(isGone({ ...none, kind: "note" })).toBe(false)
+    expect(planEntryDetail({ ...none, kind: "note" })).toBeNull()
+  })
+})
+
+describe("moving by drag and drop", () => {
+  const at = (id: string, slot_id: string | null, date = "2026-12-30") => ({
+    id,
+    date,
+    slot_id,
+    slot_name: slots.find((s) => s.id === slot_id)?.name ?? null,
+    owner_id: null,
+  })
+  const ids = (items: { id: string }[]) => items.map((i) => i.id)
+  const abc = [{ id: "a" }, { id: "b" }, { id: "c" }]
+
+  it("puts an item in front of another, however far, or at the end", () => {
+    expect(ids(putBefore(abc, "c", "a"))).toEqual(["c", "a", "b"])
+    expect(ids(putBefore(abc, "a", null))).toEqual(["b", "c", "a"])
+    expect(ids(putBefore(abc, "a", "gone"))).toEqual(["b", "c", "a"])
+    expect(putBefore(abc, "gone", "a")).toBe(abc)
+    expect(putBefore(abc, "b", "b")).toBe(abc)
+  })
+
+  it("shows an entry in another meal of another day", () => {
+    const next = withEntryAt([at("oats", "b"), at("soup", "d", "2026-12-31")], "oats", {
+      date: "2026-12-31",
+      slot: slots[1] ?? null,
+      before: "soup",
+    })
+    expect(next.map((e) => [e.id, e.date, e.slot_id, e.slot_name])).toEqual([
+      ["oats", "2026-12-31", "d", "Dinner"],
+      ["soup", "2026-12-31", "d", "Dinner"],
+    ])
+    expect(
+      withEntryAt([at("oats", "b")], "oats", { date: "2026-12-30", slot: null, before: null }),
+    ).toMatchObject([{ slot_id: null, slot_name: null }])
+  })
+
+  // Collects what's written: the values of each UPDATE.
+  function fakeDb(rows: unknown[] = []) {
+    const execute = vi.fn(async (_sql: string, _values: unknown[]) => undefined)
+    const db = { execute, getAll: async () => rows } as unknown as Parameters<typeof placeSlot>[0]
+    const positions = () =>
+      execute.mock.calls
+        .filter(([sql]) => sql.includes("SET position"))
+        .map(([, values]) => [values[2], values[0]])
+    return { db, execute, positions }
+  }
+
+  it("renumbers only the entries that change place", async () => {
+    const day = [
+      { ...at("soup", "d"), position: 0 },
+      { ...at("bread", "d"), position: 1 },
+      { ...at("toast", "b"), position: 0 },
+    ]
+    const { db, execute, positions } = fakeDb(day)
+    const spot = { date: "2026-12-30", slot: slots[1] ?? null, before: "bread" }
+    await placePlanEntry(db, { id: "oats", owner_id: null }, spot, slots)
+    expect(execute.mock.calls[0]?.[1].slice(0, 3)).toEqual(["2026-12-30", "d", "Dinner"])
+    expect(positions()).toEqual([
+      ["oats", 1],
+      ["bread", 2],
+    ])
+  })
+
+  it("moves a slot past several others", async () => {
+    const { db, positions } = fakeDb()
+    const three = [...slots, { id: "s", name: "Snack", position: 2 }]
+    await placeSlot(db, three, "s", "b")
+    expect(positions()).toEqual([
+      ["s", 0],
+      ["b", 1],
+      ["d", 2],
+    ])
   })
 })

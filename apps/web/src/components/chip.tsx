@@ -1,4 +1,6 @@
+import { type HTMLMotionProps, motion } from "motion/react"
 import type { ButtonHTMLAttributes, ReactNode } from "react"
+import { SPRING } from "./motion"
 
 export type ChipProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "children"> & {
   selected: boolean
@@ -8,7 +10,9 @@ export type ChipProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick" 
 
 export function Chip({ selected, onToggle, children, className, disabled, ...rest }: ChipProps) {
   return (
-    <button
+    <motion.button
+      whileTap={{ scale: 0.95 }}
+      transition={SPRING}
       type="button"
       // Toggle button semantics — aria-pressed is the native pattern for a
       // button that holds an on/off state (vs role=switch, which announces
@@ -21,9 +25,9 @@ export function Chip({ selected, onToggle, children, className, disabled, ...res
           ? "border-primary bg-primary text-accent"
           : "border-input bg-transparent text-primary hover:border-primary"
       } ${className ?? ""}`}
-      {...rest}
+      {...(rest as HTMLMotionProps<"button">)}
     >
       {children}
-    </button>
+    </motion.button>
   )
 }

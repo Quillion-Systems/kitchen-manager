@@ -1,6 +1,7 @@
 import { fontSizes, mobileFonts, semantics } from "@kitchen-manager/design-tokens"
 import type { ReactNode } from "react"
-import { Pressable, type PressableProps, StyleSheet, Text, View } from "react-native"
+import { Animated, Pressable, type PressableProps, StyleSheet, Text, View } from "react-native"
+import { useToggle } from "./motion"
 
 export type SwitchProps = Omit<PressableProps, "style" | "children" | "onPress" | "disabled"> & {
   checked: boolean
@@ -10,6 +11,7 @@ export type SwitchProps = Omit<PressableProps, "style" | "children" | "onPress" 
 }
 
 export function Switch({ checked, onCheckedChange, disabled, children, ...rest }: SwitchProps) {
+  const on = useToggle(checked)
   return (
     <Pressable
       onPress={() => onCheckedChange(!checked)}
@@ -29,18 +31,18 @@ export function Switch({ checked, onCheckedChange, disabled, children, ...rest }
         (children ?? null)
       )}
       <View
-        style={[
-          styles.track,
-          {
-            backgroundColor: checked ? semantics.primary : semantics.border,
-            justifyContent: checked ? "flex-end" : "flex-start",
-          },
-        ]}
+        style={[styles.track, { backgroundColor: checked ? semantics.primary : semantics.border }]}
       >
-        <View
+        <Animated.View
           style={[
             styles.knob,
-            { backgroundColor: checked ? semantics.accent : semantics.inputBackground },
+            {
+              backgroundColor: checked ? semantics.accent : semantics.inputBackground,
+              // The track's width, less its padding and the knob.
+              transform: [
+                { translateX: on.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) },
+              ],
+            },
           ]}
         />
       </View>

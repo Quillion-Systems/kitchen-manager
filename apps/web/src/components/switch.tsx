@@ -1,4 +1,6 @@
+import { motion, useReducedMotion } from "motion/react"
 import type { InputHTMLAttributes, ReactNode } from "react"
+import { SPRING } from "./motion"
 
 export type SwitchProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -17,6 +19,7 @@ export function Switch({
   disabled,
   ...rest
 }: SwitchProps) {
+  const calm = useReducedMotion()
   return (
     <label
       className={`inline-flex items-center justify-between gap-4${
@@ -42,9 +45,12 @@ export function Switch({
           checked ? "bg-primary" : "bg-border"
         }`}
       >
-        <span
-          className={`block size-[26px] rounded-full shadow-sm transition-transform ${
-            checked ? "translate-x-5 bg-accent" : "translate-x-0 bg-input-background"
+        <motion.span
+          initial={false}
+          animate={{ x: checked ? 20 : 0 }}
+          transition={calm ? { duration: 0 } : SPRING}
+          className={`block size-[26px] rounded-full shadow-sm transition-colors ${
+            checked ? "bg-accent" : "bg-input-background"
           }`}
         />
       </span>

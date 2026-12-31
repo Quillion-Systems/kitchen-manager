@@ -1,7 +1,9 @@
 import { X } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
 import { type ReactNode, useEffect } from "react"
 import { Button } from "./button"
 import { IconButton } from "./icon-button"
+import { ModalLayer, PANEL_ENTER, PANEL_EXIT } from "./motion"
 
 export type DialogRadioOption = {
   value: string
@@ -57,7 +59,7 @@ export function Dialog({
     return () => window.removeEventListener("keydown", onKey)
   }, [open, mode, onClose])
 
-  if (!open) return null
+  if (!open && mode === "inline") return null
 
   const card = (
     <div
@@ -179,11 +181,28 @@ export function Dialog({
 
   if (mode === "modal") {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/55 p-4">
-        <div className="w-full max-w-md">{card}</div>
-      </div>
+      <AnimatePresence propagate>
+        {open ? (
+          <ModalLayer key="modal" onClose={onClose} className="items-center justify-center p-4">
+            <Panel>{card}</Panel>
+          </ModalLayer>
+        ) : null}
+      </AnimatePresence>
     )
   }
 
   return card
+}
+
+// Rises in; fades and scales away.
+function Panel({ children }: { children: ReactNode }) {
+  return (
+    <motion.div
+      {...PANEL_ENTER}
+      exit={PANEL_EXIT}
+      className="relative w-full max-w-md rounded-3xl bg-surface"
+    >
+      {children}
+    </motion.div>
+  )
 }

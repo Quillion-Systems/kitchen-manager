@@ -1,5 +1,6 @@
 import { fontSizes, mobileFonts, semantics } from "@kitchen-manager/design-tokens"
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
+import { useSlider } from "./motion"
 
 export type TabOption = {
   value: string
@@ -11,10 +12,21 @@ export type TabsProps = {
   value: string
   onValueChange: (value: string) => void
   variant?: "underline" | "mobile-dark" | "mobile-light"
+  // Spreads underlined tabs over the whole width when they fit.
+  spread?: boolean
   testID?: string
 }
 
-export function Tabs({ options, value, onValueChange, variant = "underline", testID }: TabsProps) {
+export function Tabs({
+  options,
+  value,
+  onValueChange,
+  variant = "underline",
+  spread = false,
+  testID,
+}: TabsProps) {
+  const { measure, slider } = useSlider(value)
+
   if (variant === "mobile-dark") {
     return (
       <View testID={testID} accessibilityRole="tablist" style={styles.darkBar}>
@@ -82,8 +94,9 @@ export function Tabs({ options, value, onValueChange, variant = "underline", tes
         horizontal
         showsHorizontalScrollIndicator={false}
         accessibilityRole="tablist"
-        contentContainerStyle={styles.underlineContent}
+        contentContainerStyle={[styles.underlineContent, spread && styles.underlineSpread]}
       >
+        {slider ? <Animated.View style={[styles.underlineActive, slider]} /> : null}
         {options.map((option) => {
           const active = option.value === value
           return (
@@ -92,7 +105,8 @@ export function Tabs({ options, value, onValueChange, variant = "underline", tes
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               onPress={() => onValueChange(option.value)}
-              style={[styles.underlineTab, active && styles.underlineTabActive]}
+              onLayout={measure(option.value)}
+              style={styles.underlineTab}
             >
               <Text style={[styles.underlineLabel, active && styles.underlineLabelActive]}>
                 {option.label}
@@ -180,6 +194,13 @@ const styles = StyleSheet.create({
   },
   lightTabActive: { backgroundColor: semantics.soft },
   lightTabPressed: { backgroundColor: semantics.background },
+  underlineActive: {
+    backgroundColor: semantics.primary,
+    bottom: 0,
+    height: 3,
+    left: 0,
+    position: "absolute",
+  },
   underlineBar: { position: "relative" },
   underlineBaseline: {
     backgroundColor: semantics.border,
@@ -196,11 +217,9 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.base,
   },
   underlineLabelActive: { color: semantics.primary },
+  underlineSpread: { flexGrow: 1, justifyContent: "space-between" },
   underlineTab: {
-    borderBottomColor: "transparent",
-    borderBottomWidth: 3,
     height: 44,
     justifyContent: "center",
   },
-  underlineTabActive: { borderBottomColor: semantics.primary },
 })
