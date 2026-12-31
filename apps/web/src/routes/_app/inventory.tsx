@@ -88,7 +88,7 @@ type Form =
   | { kind: "use"; id: string; lotId?: string }
   | { kind: "lot"; id: string; lot: PantryLot }
   | { kind: "item"; id: string; section?: ProductFormSection }
-type Message = { id: number; text: string; undo?: () => Promise<unknown> | void }
+type Message = { id: number; text: string; undo?: () => unknown }
 
 function Pantry() {
   const db = usePowerSync()

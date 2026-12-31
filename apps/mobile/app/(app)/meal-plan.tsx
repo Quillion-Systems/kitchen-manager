@@ -26,7 +26,7 @@ import {
   weekStart,
 } from "@kitchen-manager/powersync"
 import { usePowerSync, useQuery as usePowerSyncQuery } from "@powersync/react"
-import { useRouter } from "expo-router"
+import { useLocalSearchParams, useRouter } from "expo-router"
 import { Sparkles } from "lucide-react-native"
 import { useState } from "react"
 import { StyleSheet, View } from "react-native"
@@ -49,7 +49,11 @@ export default function MealPlan() {
   const router = useRouter()
   const { data: session } = useSession()
   const today = planDate()
-  const [date, setDate] = useState(today)
+  // ?date= opens that day (a product's page links here).
+  const { date: dateParam } = useLocalSearchParams<{ date?: string }>()
+  const [date, setDate] = useState(() =>
+    dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : today,
+  )
   const [view, setView] = useMealPlanMode()
   const [editingSlots, setEditingSlots] = useState(false)
   const [toast, setToast] = useState<Undoable | null>(null)
@@ -154,7 +158,9 @@ export default function MealPlan() {
           onOpenEntry={(entry) => {
             if (entry.kind === "recipe" && entry.recipe_id) {
               router.push(`/recipes/${entry.recipe_id}`)
-            } else if (entry.kind === "product") router.push("/products")
+            } else if (entry.kind === "product" && entry.product_id) {
+              router.push({ pathname: "/inventory", params: { item: entry.product_id } })
+            }
           }}
           onEditSlots={() => {
             setEditingSlots(true)
